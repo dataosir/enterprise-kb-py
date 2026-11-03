@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -30,8 +32,10 @@ from app.models import (
     RetrievedChunk,
 )
 from app.models.domain import DocumentRecord
-from app.services import bootstrap_sample_docs, get_rag_engine
+from app.services import get_rag_engine
+from app.services.rag_engine import warmup_rag_engine
 from app.services.eval_dashboard import build_eval_dashboard
+from app.services.health_check import build_health_response
 from app.services.middleware_map import build_middleware_map
 from app.observability.metrics import METRICS, record_citation_click, record_feedback
 from app.middleware.auth import AuthMiddleware
@@ -52,9 +56,18 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    engine = get_rag_engine()
-    bootstrap_sample_docs(engine)
+    import os
+
+    if os.getenv("KB_SKIP_RAG_WARMUP", "").lower() in {"1", "true", "yes"}:
+        yield
+        await close_arq_pool()
+        return
+
+    warmup_task = asyncio.create_task(asyncio.to_thread(warmup_rag_engine))
     yield
+    warmup_task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await warmup_task
     await close_arq_pool()
 
 
@@ -129,40 +142,7 @@ def sync_es_index() -> EsSyncResult:
 
 @app.get("/api/health", response_model=HealthResponse)
 def health() -> HealthResponse:
-    store = get_document_store()
-    engine = get_rag_engine()
-    settings = engine.settings_store.get()
-    es_store = engine.es_store
-    stack = "FastAPI + LangChain"
-    if engine.vectorstore.backend == "pgvector":
-        stack += " + pgvector"
-    else:
-        stack += " + Chroma"
-    if redis_status() == "connected":
-        stack += " + Redis"
-    if es_store.enabled:
-        stack += " + Elasticsearch"
-    if engine.object_storage.backend == "s3":
-        stack += " + MinIO"
-    return HealthResponse(
-        status="UP",
-        stack=stack,
-        documents=store.count(),
-        ready_documents=store.count_ready(),
-        es_enabled=es_store.enabled,
-        es_status=es_store.status(),
-        retrieval_mode=settings.retrieval_mode,
-        redis_status=redis_status(),
-        conversation_store=conversation_store_type(),
-        async_ingest_enabled=ASYNC_INGEST and redis_status() == "connected",
-        vector_store=engine.vectorstore.backend,
-        vector_status=engine.vectorstore.status(),
-        vector_chunk_count=engine.vector_count(),
-        pg_status=pg_status(),
-        storage_backend=engine.object_storage.backend,
-        storage_status=engine.object_storage.status(),
-        s3_status=s3_status(),
-    )
+    return build_health_response()
 
 
 @app.get("/metrics")

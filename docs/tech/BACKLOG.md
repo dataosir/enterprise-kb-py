@@ -31,6 +31,8 @@
 | score_threshold benchmark 路径 | ⭐⭐ | ⭐⭐ | ❌ | F12 |
 | Embedding UI 切换 | ⭐ | ⭐ | ❌ | F04 |
 | Windows `package.bat` | ⭐ | ⭐ | ❌ | F11 |
+| **MCP Server stdio** | ⭐⭐⭐ | ⭐⭐ | 🟡 | [`MCP.md`](MCP.md) · `scripts/mcp_kb_server.py` |
+| MCP HTTP 桥接 + Token | ⭐⭐ | ⭐⭐⭐ | ❌ | Phase 2 |
 
 ---
 

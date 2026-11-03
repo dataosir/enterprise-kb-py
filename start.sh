@@ -52,10 +52,15 @@ if grep -q 'sk-your-key' "${ROOT_DIR}/.env" 2>/dev/null; then
   warn "请编辑 .env 填入 DEEPSEEK_API_KEY，或配置 Ollama 本地模型"
 fi
 
+if grep -qE '^MIDDLEWARE_HOST=.+' "${ROOT_DIR}/.env" 2>/dev/null; then
+  warn "已配置 MIDDLEWARE_HOST：若 NAS/服务器中间件未启动，Redis/MinIO/PostgreSQL 将自动降级"
+  warn "纯本机 Demo 建议注释 MIDDLEWARE_HOST，并设置 STORAGE_BACKEND=local、VECTOR_STORE=chroma"
+fi
+
 info "启动服务 → http://localhost:${PORT}"
 info "按 Ctrl+C 停止"
 
-if [[ "${MODE}" == "prod" ]]; then
+if [[ "${MODE}" == "prod" ]] || [[ "${UVICORN_RELOAD:-}" == "false" ]]; then
   exec "${VENV_DIR}/bin/uvicorn" app.main:app --host 0.0.0.0 --port "${PORT}"
 else
   exec "${VENV_DIR}/bin/uvicorn" app.main:app --reload --host 0.0.0.0 --port "${PORT}"

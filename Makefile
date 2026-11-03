@@ -1,4 +1,4 @@
-.PHONY: install dev start package benchmark analyze-chunks eval-smoke eval-check eval-ragas export-bad-cases reset docker-up docker-down worker reset-pg-password test
+.PHONY: install install-mcp dev start package benchmark analyze-chunks eval-smoke eval-check eval-ragas export-bad-cases reset docker-up docker-down worker reset-pg-password test
 
 VENV := .venv
 PYTHON := $(VENV)/bin/python
@@ -9,6 +9,9 @@ install:
 	$(PIP) install -r requirements.txt
 	$(PIP) install -r requirements-dev.txt
 	@test -f .env || cp .env.example .env
+
+install-mcp:
+	$(PIP) install -r requirements-mcp.txt
 
 test:
 	$(PYTHON) -m pytest tests/ -q

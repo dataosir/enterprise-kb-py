@@ -29,8 +29,11 @@ def get_redis() -> redis.Redis | None:
             _client.ping()
             _available = True
             logger.info("Redis connected")
-        except Exception:
-            logger.warning("Redis unavailable, falling back to in-memory mode", exc_info=True)
+        except Exception as e:
+            logger.warning(
+                "Redis unavailable (%s), falling back to in-memory mode",
+                e,
+            )
             _client = None
             _available = False
     return _client

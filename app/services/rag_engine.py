@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +24,7 @@ from app.config import (
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
 )
+from app.services.embedding_model import resolve_local_embedding_model
 from app.services.vector_store.factory import create_vector_store
 from app.store.object_storage.factory import get_object_storage
 from app.store.object_storage.paths import open_document_path
@@ -65,8 +67,9 @@ class RagEngine:
                 embed_kwargs["base_url"] = OPENAI_BASE_URL
             self.embeddings = OpenAIEmbeddings(**embed_kwargs)
         else:
+            model_name = resolve_local_embedding_model(LOCAL_EMBEDDING_MODEL)
             self.embeddings = HuggingFaceEmbeddings(
-                model_name=LOCAL_EMBEDDING_MODEL,
+                model_name=model_name,
                 model_kwargs={"device": "cpu"},
                 encode_kwargs={"normalize_embeddings": True},
             )
@@ -512,10 +515,36 @@ class RagEngine:
 
 
 _rag_engine: RagEngine | None = None
+_rag_lock = threading.Lock()
+_bootstrapped = False
+
+
+def is_rag_engine_ready() -> bool:
+    return _rag_engine is not None
 
 
 def get_rag_engine() -> RagEngine:
-    global _rag_engine
-    if _rag_engine is None:
-        _rag_engine = RagEngine()
+    """懒加载 RAG 引擎；首次调用会加载 Embedding 模型并引导示例文档。"""
+    global _rag_engine, _bootstrapped
+    if _rag_engine is not None:
+        return _rag_engine
+    with _rag_lock:
+        if _rag_engine is not None:
+            return _rag_engine
+        logger.info("Initializing RAG engine (first request may take a while)...")
+        engine = RagEngine()
+        if not _bootstrapped:
+            from app.services.bootstrap import bootstrap_sample_docs
+
+            bootstrap_sample_docs(engine)
+            _bootstrapped = True
+        _rag_engine = engine
     return _rag_engine
+
+
+def warmup_rag_engine() -> None:
+    """后台预热：失败只记日志，不阻止 HTTP 进程启动。"""
+    try:
+        get_rag_engine()
+    except Exception:
+        logger.exception("RAG 引擎预热失败，静态页与健康检查仍可用；问答/入库将在引擎就绪后重试")

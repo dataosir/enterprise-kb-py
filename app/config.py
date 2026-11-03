@@ -7,9 +7,12 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-_hf_endpoint = os.getenv("HF_ENDPOINT")
+_hf_endpoint = (os.getenv("HF_ENDPOINT") or "").strip().rstrip("/")
 if _hf_endpoint:
     os.environ["HF_ENDPOINT"] = _hf_endpoint
+    # sentence-transformers / huggingface_hub 镜像（与 HF_ENDPOINT 一致）
+    os.environ.setdefault("HUGGINGFACE_HUB_ENDPOINT", _hf_endpoint)
+    os.environ.setdefault("HF_HUB_ENDPOINT", _hf_endpoint)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
@@ -58,6 +61,10 @@ RRF_K = int(os.getenv("RAG_RRF_K", "60"))
 
 def _env(key: str, default: str = "") -> str:
     return os.getenv(key, default).strip()
+
+
+# auto：先 HuggingFace（可用 HF_ENDPOINT），失败则 ModelScope；modelscope / huggingface / local_only
+EMBEDDING_DOWNLOAD_SOURCE = _env("EMBEDDING_DOWNLOAD_SOURCE", "auto").lower()
 
 
 def _normalize_host(host: str) -> str:
