@@ -260,3 +260,47 @@ class TeaToolResponse(BaseModel):
     command: list[str] = Field(default_factory=list)
 
     model_config = {"populate_by_name": True}
+
+
+class ChatCapabilityItem(BaseModel):
+    id: str
+    label: str
+    description: str
+    category: str
+    slash_triggers: list[str] = Field(default_factory=list, alias="slashTriggers")
+    mention_triggers: list[str] = Field(default_factory=list, alias="mentionTriggers")
+    invoke_mode: str = Field(alias="invokeMode")
+    ui_action: str | None = Field(default=None, alias="uiAction")
+    insert_text: str | None = Field(default=None, alias="insertText")
+    tea_tool: str | None = Field(default=None, alias="teaTool")
+    available: bool = True
+    unavailable_reason: str | None = Field(default=None, alias="unavailableReason")
+
+    model_config = {"populate_by_name": True}
+
+
+class ChatCapabilitiesResponse(BaseModel):
+    capabilities: list[ChatCapabilityItem]
+    hint: str = "输入 / 或 @ 唤起能力菜单"
+
+    model_config = {"populate_by_name": True}
+
+
+class ChatInvokeRequest(BaseModel):
+    capability_id: str = Field(alias="capabilityId", min_length=1)
+    query: str | None = None
+    code: str | None = None
+
+    model_config = {"populate_by_name": True}
+
+
+class ChatInvokeResponse(BaseModel):
+    ok: bool
+    text: str = ""
+    label: str | None = None
+    invoke_mode: str | None = Field(default=None, alias="invokeMode")
+    ui_action: str | None = Field(default=None, alias="uiAction")
+    chat_question: str | None = Field(default=None, alias="chatQuestion")
+    tool: str | None = None
+
+    model_config = {"populate_by_name": True}

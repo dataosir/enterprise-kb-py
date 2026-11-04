@@ -248,6 +248,9 @@
             display: flex;
             gap: 12px;
         }
+        .input-area .input-wrap {
+            flex: 1;
+        }
         .input-area input {
             flex: 1;
             padding: 12px 16px;
@@ -270,6 +273,68 @@
         }
         .input-area button:hover { background: var(--accent-hover); }
         .input-area button:disabled { opacity: 0.5; cursor: not-allowed; }
+        .input-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 0;
+        }
+        .input-wrap > input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .command-palette {
+            position: absolute;
+            left: 0;
+            right: 0;
+            bottom: calc(100% + 8px);
+            max-height: 280px;
+            overflow-y: auto;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 8px 32px rgba(0,0,0,0.35);
+            z-index: 40;
+            padding: 6px;
+        }
+        .command-palette[hidden] { display: none !important; }
+        .command-palette-hint {
+            font-size: 11px;
+            color: var(--muted);
+            padding: 6px 10px 4px;
+        }
+        .command-palette-item {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            color: var(--text);
+            text-align: left;
+            width: 100%;
+        }
+        .command-palette-item:hover,
+        .command-palette-item.active {
+            background: rgba(59, 130, 246, 0.15);
+        }
+        .command-palette-item .cap-label {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        .command-palette-item .cap-meta {
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .command-palette-item .cap-tag {
+            display: inline-block;
+            font-size: 10px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--bg);
+            margin-right: 6px;
+        }
         .settings-panel {
             padding: 16px;
             border-bottom: 1px solid var(--border);
@@ -683,24 +748,24 @@
             color: #86efac;
         }
         header h1 { font-weight: 500; letter-spacing: -0.02em; }
-        .header-links { display: flex; gap: 8px; font-size: 12px; flex-wrap: wrap; align-items: center; }
-        .header-links a,
-        .header-links button.header-link-btn {
-            color: var(--muted);
-            text-decoration: none;
+        .header-cmd-btn {
             padding: 6px 10px;
             border-radius: 6px;
-            border: 1px solid transparent;
-            background: transparent;
-            font-size: 12px;
-            cursor: pointer;
-            font-family: inherit;
-        }
-        .header-links a:hover,
-        .header-links button.header-link-btn:hover {
-            color: #93c5fd;
-            border-color: var(--border);
+            border: 1px solid var(--border);
             background: rgba(255,255,255,0.04);
+            color: var(--muted);
+            cursor: pointer;
+            font-size: 12px;
+            font-family: ui-monospace, monospace;
+        }
+        .header-cmd-btn:hover {
+            color: #93c5fd;
+            border-color: rgba(59, 130, 246, 0.35);
+        }
+        .status.clickable {
+            cursor: pointer;
+            text-decoration: underline dotted;
+            text-underline-offset: 3px;
         }
         .tools-menu {
             position: relative;
@@ -786,24 +851,9 @@
                 <span class="identity-role" id="roleLabel">—</span>
                 <button type="button" id="logoutBtn" style="display:none;padding:4px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">退出</button>
             </div>
-            <div class="header-links">
-                <button type="button" id="openSourcesBtn" class="header-link-btn">来源</button>
-                <button type="button" id="openAdvancedBtn" class="header-link-btn hidden-by-role">知识库参数</button>
-                <a href="/eval-dashboard.html" target="_blank" rel="noopener">评测看板</a>
-                <a href="/middleware-map.html" target="_blank" rel="noopener">中间件导图</a>
-                <details class="tools-menu" id="toolsMenu">
-                    <summary>更多</summary>
-                    <div class="tools-menu-panel">
-                        <button type="button" id="menuToggleSourcesBtn">展开 / 收起来源</button>
-                        <button type="button" id="menuRagSettingsBtn" class="hidden-by-role">知识库参数…</button>
-                        <hr>
-                        <a href="/eval-dashboard.html" target="_blank" rel="noopener">评测看板</a>
-                        <a href="/middleware-map.html" target="_blank" rel="noopener">中间件导图</a>
-                    </div>
-                </details>
-            </div>
+            <button type="button" class="header-cmd-btn" id="focusCommandBtn" title="聚焦输入框并唤起 / 命令">/ 命令</button>
             <details class="auth-panel" id="authPanel">
-                <summary>令牌</summary>
+                <summary id="authPanelSummary">令牌</summary>
                 <div class="auth-panel-body">
                     <div>联调 JWT（<code>generate_token.py</code>）</div>
                     <textarea id="tokenInput" placeholder="Bearer 后的 token"></textarea>
@@ -816,7 +866,7 @@
             <div class="status" id="status">—</div>
         </div>
     </header>
-    <div class="auth-banner" id="authBanner" hidden>已启用鉴权：请先保存有效的 Bearer Token 后再使用问答与文档功能。</div>
+    <div class="auth-banner" id="authBanner" hidden>已启用鉴权：请点 Header「令牌」或输入 <strong>/token</strong> 保存 JWT 后再使用问答与文档功能。</div>
     <div class="main sidebar-collapsed" id="mainLayout">
         <aside class="sidebar" id="sourcesSidebar">
             <button type="button" class="sidebar-toggle-btn" id="closeSourcesBtn">← 收起来源</button>
@@ -848,10 +898,13 @@
         </aside>
         <section class="chat-area">
             <div class="messages" id="messages">
-                <div class="message bot">你好。可以问企业制度文档；若已启用 TEA，也可问「市场天气」「最新 SEED」等。</div>
+                <div class="message bot">你好。直接提问即可；输入 <strong>/</strong> 或 <strong>@</strong> 打开能力菜单（来源、导入、参数、TEA、评测等）。发送 <strong>/help</strong> 查看全部命令。</div>
             </div>
             <div class="input-area">
-                <input type="text" id="questionInput" placeholder="输入问题…" />
+                <div class="input-wrap">
+                    <div class="command-palette" id="commandPalette" hidden role="listbox" aria-label="能力菜单"></div>
+                    <input type="text" id="questionInput" placeholder="输入问题，或 / 、@ 唤起能力…" autocomplete="off" />
+                </div>
                 <button id="sendBtn">发送</button>
             </div>
         </section>
@@ -1011,6 +1064,10 @@
         let authEnabled = false;
         let appStarted = false;
         let uiConfig = { teaEnabled: false, teaKbTenant: 'tea' };
+        let chatCapabilities = [];
+        let paletteItems = [];
+        let paletteActiveIndex = 0;
+        let paletteVisible = false;
 
         function getStoredToken() {
             return sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
@@ -1034,11 +1091,8 @@
 
         function applyRoleUi(me) {
             const canUpload = hasAnyRole(me.roles, ['editor', 'admin']);
-            const canRagSettings = hasAnyRole(me.roles, ['admin', 'editor']);
             const canTeaEvalAdmin = hasAnyRole(me.roles, ['admin']);
             document.getElementById('uploadArea').classList.toggle('hidden-by-role', !canUpload);
-            document.getElementById('openAdvancedBtn').classList.toggle('hidden-by-role', !canRagSettings);
-            document.getElementById('menuRagSettingsBtn').classList.toggle('hidden-by-role', !canRagSettings);
             const teaBtn = document.getElementById('teaIngestBtn');
             const teaDocsBtn = document.getElementById('teaIngestDocsBtn');
             const teaSectionLabel = document.getElementById('teaSectionLabel');
@@ -1056,13 +1110,17 @@
         }
 
         function closeToolsMenu() {
-            const menu = document.getElementById('toolsMenu');
-            if (menu) menu.open = false;
+            /* header 菜单已移除，保留空函数避免旧调用报错 */
         }
 
         function closeAuthPanel() {
             const panel = document.getElementById('authPanel');
             if (panel) panel.open = false;
+        }
+
+        function openAuthPanel() {
+            const panel = document.getElementById('authPanel');
+            if (panel) panel.open = true;
         }
 
         function closeFolderBrowseModal() {
@@ -1073,16 +1131,39 @@
         }
 
         function closeAllBlockingUi() {
+            hideCommandPalette();
             closeFolderBrowseModal();
             closeAdvancedSheet();
-            closeToolsMenu();
             closeAuthPanel();
         }
 
+        function focusCommandInput(prefix = '/') {
+            const input = document.getElementById('questionInput');
+            if (!input) return;
+            input.focus();
+            input.value = prefix;
+            input.setSelectionRange(prefix.length, prefix.length);
+            updateCommandPalette();
+        }
+
+        async function showCapabilitiesHelp() {
+            await loadChatCapabilities();
+            const lines = chatCapabilities
+                .filter(c => c.available)
+                .map(c => {
+                    const slash = (c.slashTriggers || []).slice(0, 3).map(t => `/${t}`).join(' ');
+                    const at = (c.mentionTriggers || []).slice(0, 2).map(t => `@${t}`).join(' ');
+                    const keys = [slash, at].filter(Boolean).join(' · ');
+                    return `• ${keys} — ${c.label}`;
+                });
+            addMessage(
+                '**可用能力**（输入 `/` 或 `@` 可搜索）\n\n' + (lines.join('\n') || '（暂无）'),
+                'bot'
+            );
+        }
+
         function updateSourcesToggleUi() {
-            const collapsed = document.getElementById('mainLayout').classList.contains('sidebar-collapsed');
-            const btn = document.getElementById('openSourcesBtn');
-            if (btn) btn.textContent = collapsed ? '来源' : '收起来源';
+            /* 顶栏来源按钮已移除 */
         }
 
         function renderIdentity(me) {
@@ -1109,8 +1190,6 @@
             document.getElementById('roleLabel').textContent = '管理员（未启用鉴权）';
             document.getElementById('logoutBtn').style.display = 'none';
             document.getElementById('uploadArea').classList.remove('hidden-by-role');
-            document.getElementById('openAdvancedBtn').classList.remove('hidden-by-role');
-            document.getElementById('menuRagSettingsBtn').classList.remove('hidden-by-role');
         }
 
         function toggleSourcesPanel() {
@@ -1135,8 +1214,8 @@
             updateSourcesToggleUi();
         }
         function openAdvancedSheet() {
-            closeToolsMenu();
             closeFolderBrowseModal();
+            hideCommandPalette();
             document.getElementById('advancedSettingsSheet').hidden = false;
             loadRagSettings();
         }
@@ -1174,8 +1253,6 @@
                 document.getElementById('userLabel').textContent = '请保存 Token';
                 document.getElementById('roleLabel').textContent = '—';
                 document.getElementById('uploadArea').classList.add('hidden-by-role');
-                document.getElementById('openAdvancedBtn').classList.add('hidden-by-role');
-                document.getElementById('menuRagSettingsBtn').classList.add('hidden-by-role');
                 document.getElementById('authBanner').hidden = false;
                 return false;
             }
@@ -1207,6 +1284,19 @@
             appStarted = true;
             await loadHealth();
             await loadDocuments();
+            await loadChatCapabilities();
+        }
+
+        async function loadChatCapabilities() {
+            try {
+                const res = await apiFetch('/api/chat/capabilities');
+                if (res.ok) {
+                    const data = await res.json();
+                    chatCapabilities = data.capabilities || [];
+                }
+            } catch {
+                chatCapabilities = [];
+            }
         }
 
         async function init() {
@@ -1530,13 +1620,13 @@
         });
 
         async function loadHealth() {
+            const statusEl = document.getElementById('status');
             try {
                 const res = await fetch('/api/health');
                 const data = await res.json();
-                document.getElementById('status').textContent =
-                    `${data.ready_documents} 篇就绪`;
+                statusEl.textContent = `${data.ready_documents} 篇就绪`;
             } catch {
-                document.getElementById('status').textContent = '离线';
+                statusEl.textContent = '离线';
             }
         }
 
@@ -1673,6 +1763,283 @@
             }
         }
 
+        function hideCommandPalette() {
+            const el = document.getElementById('commandPalette');
+            if (!el) return;
+            el.hidden = true;
+            paletteVisible = false;
+            paletteItems = [];
+        }
+
+        function parseInputTrigger(text, cursorPos) {
+            const before = text.slice(0, cursorPos);
+            const slash = before.match(/(?:^|\s)\/([^\s]*)$/);
+            const at = before.match(/(?:^|\s)@([^\u200b\s]*)$/);
+            if (slash && at) {
+                const slashStart = before.lastIndexOf('/' + slash[1]);
+                const atStart = before.lastIndexOf('@' + at[1]);
+                if (slashStart >= atStart) {
+                    return { prefix: '/', query: slash[1], tokenStart: slashStart };
+                }
+                return { prefix: '@', query: at[1], tokenStart: atStart };
+            }
+            if (slash) {
+                return { prefix: '/', query: slash[1], tokenStart: before.lastIndexOf('/' + slash[1]) };
+            }
+            if (at) {
+                return { prefix: '@', query: at[1], tokenStart: before.lastIndexOf('@' + at[1]) };
+            }
+            return null;
+        }
+
+        function filterCapabilitiesForPalette(prefix, query) {
+            const needle = (query || '').toLowerCase();
+            const out = [];
+            for (const cap of chatCapabilities) {
+                if (!cap.available) continue;
+                const keys = prefix === '/' ? (cap.slashTriggers || []) : (cap.mentionTriggers || []);
+                let hit = !needle;
+                for (const key of keys) {
+                    const k = String(key).toLowerCase();
+                    if (!needle || k.startsWith(needle) || k.includes(needle) || cap.label.toLowerCase().includes(needle)) {
+                        hit = true;
+                        break;
+                    }
+                }
+                if (hit) out.push(cap);
+            }
+            return out.slice(0, 12);
+        }
+
+        function renderCommandPalette() {
+            const el = document.getElementById('commandPalette');
+            if (!el) return;
+            if (!paletteItems.length) {
+                hideCommandPalette();
+                return;
+            }
+            el.hidden = false;
+            paletteVisible = true;
+            const hint = document.createElement('div');
+            hint.className = 'command-palette-hint';
+            hint.textContent = '↑↓ 选择 · Enter 执行 · Esc 关闭';
+            el.innerHTML = '';
+            el.appendChild(hint);
+            paletteItems.forEach((cap, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'command-palette-item' + (idx === paletteActiveIndex ? ' active' : '');
+                btn.setAttribute('role', 'option');
+                const modeLabel = cap.invokeMode === 'direct' ? '即时' : cap.invokeMode === 'ui' ? '界面' : '对话';
+                btn.innerHTML = `<span class="cap-label"><span class="cap-tag">${cap.category}</span>${cap.label}</span>`
+                    + `<span class="cap-meta">${modeLabel} · ${cap.description || ''}</span>`;
+                btn.addEventListener('mousedown', e => {
+                    e.preventDefault();
+                    selectPaletteCapability(cap);
+                });
+                el.appendChild(btn);
+            });
+        }
+
+        function updateCommandPalette() {
+            const input = document.getElementById('questionInput');
+            if (!input || !chatCapabilities.length) {
+                hideCommandPalette();
+                return;
+            }
+            const pos = input.selectionStart ?? input.value.length;
+            const parsed = parseInputTrigger(input.value, pos);
+            if (!parsed) {
+                hideCommandPalette();
+                return;
+            }
+            paletteItems = filterCapabilitiesForPalette(parsed.prefix, parsed.query);
+            paletteActiveIndex = 0;
+            renderCommandPalette();
+        }
+
+        function runUiCapabilityAction(action) {
+            switch (action) {
+                case 'open_sources':
+                    openSourcesPanel();
+                    break;
+                case 'close_sources':
+                    closeSourcesPanel();
+                    break;
+                case 'import_browse':
+                    openFolderBrowseModal();
+                    break;
+                case 'open_settings':
+                    openAdvancedSheet();
+                    break;
+                case 'new_chat':
+                    startNewChat();
+                    break;
+                case 'show_help':
+                    showCapabilitiesHelp();
+                    break;
+                case 'open_eval_dashboard':
+                    window.open('/eval-dashboard.html', '_blank', 'noopener');
+                    break;
+                case 'open_middleware_map':
+                    window.open('/middleware-map.html', '_blank', 'noopener');
+                    break;
+                case 'open_token_panel':
+                    openAuthPanel();
+                    break;
+                case 'tea_ingest_reports':
+                    document.getElementById('teaIngestBtn')?.click();
+                    break;
+                case 'tea_ingest_docs':
+                    document.getElementById('teaIngestDocsBtn')?.click();
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        async function startNewChat() {
+            const messages = document.getElementById('messages');
+            messages.innerHTML = '<div class="message bot">新对话已开始，可以继续提问。</div>';
+            try {
+                const res = await apiFetch('/api/chat/conversation', { method: 'POST' });
+                if (res.ok) {
+                    const data = await res.json();
+                    conversationId = data.conversationId;
+                }
+            } catch { /* ignore */ }
+        }
+
+        function replaceInputAfterTrigger(replacement) {
+            const input = document.getElementById('questionInput');
+            const pos = input.selectionStart ?? input.value.length;
+            const parsed = parseInputTrigger(input.value, pos);
+            if (!parsed) {
+                input.value = replacement;
+                return;
+            }
+            const before = input.value.slice(0, parsed.tokenStart);
+            const after = input.value.slice(pos);
+            input.value = (before + replacement + after).trim();
+            hideCommandPalette();
+        }
+
+        async function invokeChatCapability(cap, extra = {}) {
+            const res = await apiFetch('/api/chat/invoke', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    capabilityId: cap.id,
+                    query: extra.query || null,
+                    code: extra.code || null,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                throw new Error(data.detail || '能力调用失败');
+            }
+            return data;
+        }
+
+        async function selectPaletteCapability(cap) {
+            const input = document.getElementById('questionInput');
+            hideCommandPalette();
+            const pos = input.selectionStart ?? input.value.length;
+            const parsed = parseInputTrigger(input.value, pos);
+            const tail = parsed ? input.value.slice(pos).trim() : '';
+
+            if (cap.invokeMode === 'ui') {
+                if (parsed) input.value = input.value.slice(0, parsed.tokenStart).trim();
+                runUiCapabilityAction(cap.uiAction);
+                return;
+            }
+
+            if (cap.invokeMode === 'direct') {
+                let code = null;
+                if (cap.id === 'tea_eval') {
+                    const m = tail.match(/\b(\d{6})\b/) || input.value.match(/\b(\d{6})\b/);
+                    code = m ? m[1] : null;
+                }
+                addMessage(`${cap.label}`, 'user');
+                try {
+                    const data = await invokeChatCapability(cap, { code });
+                    const bot = addMessage('', 'bot');
+                    bot.innerHTML = renderMarkdown(data.text || data.label || '（无输出）');
+                } catch (e) {
+                    addMessage(e.message || '调用失败', 'bot');
+                }
+                input.value = '';
+                return;
+            }
+
+            const rest = tail || (parsed ? input.value.slice(parsed.tokenStart + 1 + (parsed.query?.length || 0)).trim() : '');
+            try {
+                const data = await invokeChatCapability(cap, { query: rest });
+                if (data.chatQuestion) {
+                    input.value = data.chatQuestion;
+                    input.focus();
+                } else if (cap.insertText) {
+                    replaceInputAfterTrigger(cap.insertText);
+                }
+            } catch (e) {
+                addMessage(e.message || '调用失败', 'bot');
+            }
+        }
+
+        function findCapabilityBySlashCommand(cmd, args) {
+            const c = (cmd || '').toLowerCase();
+            for (const cap of chatCapabilities) {
+                if (!cap.available) continue;
+                for (const t of cap.slashTriggers || []) {
+                    if (t.toLowerCase() === c) return { cap, args };
+                }
+            }
+            return null;
+        }
+
+        async function tryExecuteSlashLine(line) {
+            const trimmed = line.trim();
+            if (!trimmed.startsWith('/')) return false;
+            const body = trimmed.slice(1).trim();
+            if (!body) {
+                updateCommandPalette();
+                paletteItems = chatCapabilities.filter(c => c.available);
+                paletteActiveIndex = 0;
+                renderCommandPalette();
+                return true;
+            }
+            const parts = body.split(/\s+/);
+            const cmd = parts[0];
+            const rest = parts.slice(1).join(' ');
+            const found = findCapabilityBySlashCommand(cmd, rest);
+            if (!found) return false;
+            const { cap } = found;
+            if (cap.invokeMode === 'chat') {
+                const input = document.getElementById('questionInput');
+                input.value = ((cap.insertText || '') + (rest ? rest : '')).trim();
+                if (input.value) await sendQuestion(true);
+                else input.focus();
+                return true;
+            }
+            if (cap.invokeMode === 'ui') {
+                await selectPaletteCapability(cap);
+                return true;
+            }
+            if (cap.invokeMode === 'direct') {
+                const code = cap.id === 'tea_eval' && /^\d{6}$/.test(rest) ? rest : null;
+                addMessage(`/${cmd}${rest ? ' ' + rest : ''}`, 'user');
+                try {
+                    const data = await invokeChatCapability(cap, { code });
+                    const bot = addMessage('', 'bot');
+                    bot.innerHTML = renderMarkdown(data.text || '（无输出）');
+                } catch (e) {
+                    addMessage(e.message || '调用失败', 'bot');
+                }
+                return true;
+            }
+            return false;
+        }
+
         async function consumeChatStream(url, onData) {
             const res = await apiFetch(url, { headers: { Accept: 'text/event-stream' } });
             if (!res.ok) {
@@ -1700,10 +2067,21 @@
             }
         }
 
-        async function sendQuestion() {
+        async function sendQuestion(fromSlash = false) {
             const input = document.getElementById('questionInput');
             const question = input.value.trim();
             if (!question) return;
+
+            hideCommandPalette();
+
+            if (!fromSlash && question.startsWith('/')) {
+                const handled = await tryExecuteSlashLine(question);
+                if (handled) {
+                    input.value = '';
+                    input.focus();
+                    return;
+                }
+            }
 
             const btn = document.getElementById('sendBtn');
             btn.disabled = true;
@@ -1795,9 +2173,35 @@
             input.focus();
         }
 
-        document.getElementById('sendBtn').addEventListener('click', sendQuestion);
-        document.getElementById('questionInput').addEventListener('keydown', e => {
-            if (e.key === 'Enter') sendQuestion();
+        document.getElementById('sendBtn').addEventListener('click', () => sendQuestion(false));
+        const questionInputEl = document.getElementById('questionInput');
+        questionInputEl.addEventListener('input', () => updateCommandPalette());
+        questionInputEl.addEventListener('keydown', e => {
+            if (paletteVisible && paletteItems.length) {
+                if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    paletteActiveIndex = (paletteActiveIndex + 1) % paletteItems.length;
+                    renderCommandPalette();
+                    return;
+                }
+                if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    paletteActiveIndex = (paletteActiveIndex - 1 + paletteItems.length) % paletteItems.length;
+                    renderCommandPalette();
+                    return;
+                }
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    selectPaletteCapability(paletteItems[paletteActiveIndex]);
+                    return;
+                }
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    hideCommandPalette();
+                    return;
+                }
+            }
+            if (e.key === 'Enter') sendQuestion(false);
         });
 
         document.getElementById('fileInput').addEventListener('change', async e => {
@@ -1872,7 +2276,7 @@
             const overlay = document.getElementById('folderBrowseOverlay');
             if (!overlay || !overlay.hidden) return;
             openSourcesPanel();
-            closeToolsMenu();
+            hideCommandPalette();
             closeAdvancedSheet();
             closeAuthPanel();
             overlay.hidden = false;
@@ -2102,14 +2506,12 @@
             }
         });
 
-        document.getElementById('openSourcesBtn').addEventListener('click', toggleSourcesPanel);
         document.getElementById('closeSourcesBtn').addEventListener('click', closeSourcesPanel);
-        document.getElementById('menuToggleSourcesBtn').addEventListener('click', () => {
-            toggleSourcesPanel();
-            closeToolsMenu();
-        });
-        document.getElementById('menuRagSettingsBtn').addEventListener('click', openAdvancedSheet);
-        document.getElementById('openAdvancedBtn').addEventListener('click', openAdvancedSheet);
+        document.getElementById('focusCommandBtn').addEventListener('click', () => focusCommandInput('/'));
+        const statusEl = document.getElementById('status');
+        statusEl.classList.add('clickable');
+        statusEl.title = '打开来源与导入（等价于 /sources）';
+        statusEl.addEventListener('click', () => openSourcesPanel());
         document.getElementById('closeAdvancedBtn').addEventListener('click', closeAdvancedSheet);
         document.getElementById('advancedSettingsSheet').addEventListener('click', ev => {
             if (ev.target.id === 'advancedSettingsSheet') closeAdvancedSheet();
@@ -2117,13 +2519,6 @@
 
         document.addEventListener('keydown', e => {
             if (e.key === 'Escape') closeAllBlockingUi();
-        });
-
-        document.addEventListener('click', e => {
-            const menu = document.getElementById('toolsMenu');
-            if (menu?.open && !menu.contains(e.target)) {
-                menu.open = false;
-            }
         });
 
         init();

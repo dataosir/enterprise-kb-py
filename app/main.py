@@ -13,6 +13,10 @@ from app.config import AUTH_ENABLED, ASYNC_INGEST, ASYNC_INGEST_THRESHOLD_MB, BA
 from app.models import (
     ChatRequest,
     ChatResponse,
+    ChatCapabilityItem,
+    ChatCapabilitiesResponse,
+    ChatInvokeRequest,
+    ChatInvokeResponse,
     CitationClickRequest,
     CitationClickResponse,
     ConversationResponse,
@@ -46,6 +50,7 @@ from app.middleware.auth import AuthMiddleware
 from app.deps import TenantContext, get_tenant_context, require_roles
 from app.services.arq_pool import close_arq_pool, enqueue_ingest_job
 from app.services.chat_orchestrator import get_chat_orchestrator
+from app.services.chat_capabilities import invoke_capability, list_capabilities
 from app.services.document_import import ingest_markdown_folder, ingest_tea_reports
 from app.integrations.tea.router import tea_health_probe
 from app.integrations.tea.tools import tea_tool_result_payload
@@ -380,6 +385,40 @@ def preview_sources(
         _source_to_dict(s)
         for s in get_rag_engine().retrieve_sources(question, tenant.tenant_id)
     ]
+
+
+@app.get("/api/chat/capabilities", response_model=ChatCapabilitiesResponse)
+def chat_capabilities(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> ChatCapabilitiesResponse:
+    items = list_capabilities(tenant_id=tenant.tenant_id, roles=tenant.roles)
+    return ChatCapabilitiesResponse(
+        capabilities=[ChatCapabilityItem.model_validate(i) for i in items],
+        hint="输入 / 或 @ 唤起能力菜单；↑↓ 选择，Enter 执行",
+    )
+
+
+@app.post("/api/chat/invoke", response_model=ChatInvokeResponse)
+def chat_invoke_capability(
+    req: ChatInvokeRequest,
+    request: Request,
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> ChatInvokeResponse:
+    payload = invoke_capability(
+        req.capability_id,
+        tenant_id=tenant.tenant_id,
+        roles=tenant.roles,
+        query=req.query,
+        code=req.code,
+    )
+    if payload.get("tool"):
+        _audit_from_request(
+            request,
+            "tea_tool",
+            payload["tool"],
+            {"tool": payload["tool"], "ok": payload.get("ok"), "via": "slash_invoke"},
+        )
+    return ChatInvokeResponse.model_validate(payload)
 
 
 @app.post("/api/chat/conversation")

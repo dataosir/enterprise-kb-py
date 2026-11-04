@@ -1,5 +1,9 @@
 from app.models.domain import DocumentRecord, RetrievedChunk
 from app.models.schemas import (
+    ChatCapabilityItem,
+    ChatCapabilitiesResponse,
+    ChatInvokeRequest,
+    ChatInvokeResponse,
     ChatRequest,
     ChatResponse,
     CitationClickRequest,
@@ -26,6 +30,10 @@ from app.models.schemas import (
 )
 
 __all__ = [
+    "ChatCapabilityItem",
+    "ChatCapabilitiesResponse",
+    "ChatInvokeRequest",
+    "ChatInvokeResponse",
     "ChatRequest",
     "ChatResponse",
     "CitationClickRequest",
