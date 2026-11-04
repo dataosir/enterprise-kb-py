@@ -11,6 +11,7 @@ from app.mcp.handlers import (
     kb_list_documents_payload,
     kb_search_payload,
 )
+from app.config import DEFAULT_TENANT
 from app.models import RetrievedChunk
 
 
@@ -51,7 +52,7 @@ def test_kb_search_payload_uses_engine() -> None:
     ]
     out = kb_search_payload(engine, "考勤")
     assert out[0]["filename"] == "policy.md"
-    engine.retrieve_sources.assert_called_once_with("考勤")
+    engine.retrieve_sources.assert_called_once_with("考勤", DEFAULT_TENANT)
 
 
 def test_kb_ask_payload_includes_conversation_id() -> None:
@@ -60,7 +61,7 @@ def test_kb_ask_payload_includes_conversation_id() -> None:
     out = kb_ask_payload(engine, "问题", conversation_id="fixed-id")
     assert out["answer"] == "答案"
     assert out["conversationId"] == "fixed-id"
-    engine.chat.assert_called_once_with("问题", "fixed-id")
+    engine.chat.assert_called_once_with("问题", "fixed-id", DEFAULT_TENANT)
 
 
 def test_kb_list_documents_payload_is_list() -> None:

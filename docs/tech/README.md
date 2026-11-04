@@ -9,5 +9,6 @@
 | 中间件思维导图 | `static/middleware-map.html` + `GET /api/middleware/map` |
 | [`EVALUATION.md`](EVALUATION.md) | **评测专题**：L1–L4 工具链、全路径 benchmark、基线门禁、`/metrics`、反馈回流 |
 | [`MCP.md`](MCP.md) | **MCP Server**：stdio Tools、IDE 配置、与 HTTP API 对齐 |
+| [`../enterprise/TEA_INTEGRATION.md`](../enterprise/TEA_INTEGRATION.md) | **TEA 整合**：日更报告入库 + 对话框调用 TEA CLI |
 
 企业级演进与中间件对接见 [`../enterprise/`](../enterprise/README.md)。

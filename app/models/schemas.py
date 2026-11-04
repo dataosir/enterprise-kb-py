@@ -10,6 +10,9 @@ class ChatResponse(BaseModel):
     answer: str
     conversation_id: str
     sources: list[dict]
+    tools_used: list[str] = Field(default_factory=list, alias="toolsUsed")
+
+    model_config = {"populate_by_name": True}
 
 
 class IngestResult(BaseModel):
@@ -165,3 +168,95 @@ class CitationClickRequest(BaseModel):
 
 class CitationClickResponse(BaseModel):
     message: str = "引用点击已记录"
+
+
+class MeResponse(BaseModel):
+    auth_enabled: bool = Field(alias="authEnabled")
+    tenant_id: str = Field(alias="tenantId")
+    tenant_display_name: str = Field(alias="tenantDisplayName")
+    user_id: str = Field(alias="userId")
+    display_name: str = Field(alias="displayName")
+    roles: list[str]
+
+    model_config = {"populate_by_name": True}
+
+
+class UiConfigResponse(BaseModel):
+    tea_enabled: bool = Field(alias="teaEnabled")
+    tea_kb_tenant: str = Field(alias="teaKbTenant")
+    show_advanced_settings: bool = Field(alias="showAdvancedSettings", default=False)
+
+    model_config = {"populate_by_name": True}
+
+
+class ImportFolderRequest(BaseModel):
+    folder_path: str = Field(alias="folderPath", min_length=1)
+    recursive: bool = True
+
+
+class ImportFolderItem(BaseModel):
+    doc_id: str = Field(alias="docId")
+    filename: str
+    chunk_count: int = Field(alias="chunkCount")
+    status: str
+    message: str
+
+
+class ImportFolderResponse(BaseModel):
+    imported: int
+    failed: int
+    skipped: int
+    items: list[ImportFolderItem]
+
+    model_config = {"populate_by_name": True}
+
+
+class ImportBrowseEntry(BaseModel):
+    name: str
+    path: str
+    kind: str
+    markdown_count: int | None = Field(default=None, alias="markdownCount")
+
+    model_config = {"populate_by_name": True}
+
+
+class ImportBrowseResponse(BaseModel):
+    path: str | None = None
+    parent_path: str | None = Field(default=None, alias="parentPath")
+    markdown_count: int = Field(default=0, alias="markdownCount")
+    entries: list[ImportBrowseEntry]
+
+    model_config = {"populate_by_name": True}
+
+
+class ImportRootEntry(BaseModel):
+    path: str
+    source: str
+
+
+class ImportRootsResponse(BaseModel):
+    roots: list[ImportRootEntry]
+
+
+class AddImportRootRequest(BaseModel):
+    path: str = Field(min_length=1)
+
+
+class TeaEvalRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
+    confirm: bool = Field(
+        default=False,
+        description="必须为 true 才执行 eval（模拟评估，不写计划）",
+    )
+
+    model_config = {"populate_by_name": True}
+
+
+class TeaToolResponse(BaseModel):
+    tool: str
+    ok: bool
+    exit_code: int = Field(alias="exitCode")
+    text: str
+    command: list[str] = Field(default_factory=list)
+
+    model_config = {"populate_by_name": True}

@@ -6,6 +6,7 @@ import json
 from uuid import uuid4
 
 from app.models import RetrievedChunk
+from app.config import DEFAULT_TENANT
 from app.services import RagEngine
 from app.services.health_check import build_health_response
 from app.store import get_document_store
@@ -36,7 +37,9 @@ def kb_list_documents_json() -> str:
 
 
 def kb_search_payload(engine: RagEngine, question: str) -> list[dict]:
-    return [chunk_to_dict(s) for s in engine.retrieve_sources(question)]
+    return [
+        chunk_to_dict(s) for s in engine.retrieve_sources(question, DEFAULT_TENANT)
+    ]
 
 
 def kb_search_json(engine: RagEngine, question: str) -> str:
@@ -49,7 +52,7 @@ def kb_ask_payload(
     conversation_id: str | None = None,
 ) -> dict:
     conv_id = conversation_id or str(uuid4())
-    answer, sources = engine.chat(question, conv_id)
+    answer, sources = engine.chat(question, conv_id, DEFAULT_TENANT)
     return {
         "answer": answer,
         "conversationId": conv_id,

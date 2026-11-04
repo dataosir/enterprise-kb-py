@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from app.config import SAMPLE_DOCS_DIR
+from app.config import DEFAULT_TENANT, SAMPLE_DOCS_DIR
 from app.services.rag_engine import RagEngine
 
 logger = logging.getLogger(__name__)
@@ -23,7 +23,7 @@ def bootstrap_sample_docs(engine: RagEngine) -> int:
     for path in sorted(SAMPLE_DOCS_DIR.glob("*")):
         if not path.is_file():
             continue
-        chunk_count = engine.ingest_file(path, path.name)
+        chunk_count = engine.ingest_file(path, path.name, tenant_id=DEFAULT_TENANT)
         loaded += chunk_count
         logger.info("Bootstrapped sample doc: %s (%d chunks)", path.name, chunk_count)
 

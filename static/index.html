@@ -36,6 +36,97 @@
         }
         header h1 { font-size: 18px; font-weight: 600; }
         header .status { font-size: 13px; color: var(--muted); }
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+        .identity-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .identity-chip {
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            color: #93c5fd;
+            max-width: 160px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .identity-meta { color: var(--muted); font-size: 12px; }
+        .identity-role {
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(255,255,255,0.06);
+            border: 1px solid var(--border);
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .auth-panel {
+            font-size: 12px;
+            color: var(--muted);
+        }
+        .auth-panel summary {
+            cursor: pointer;
+            color: #93c5fd;
+            list-style: none;
+        }
+        .auth-panel summary::-webkit-details-marker { display: none; }
+        .auth-panel-body {
+            margin-top: 8px;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--bg);
+            min-width: 280px;
+        }
+        .auth-panel-body textarea {
+            width: 100%;
+            min-height: 56px;
+            margin-top: 6px;
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 11px;
+            font-family: ui-monospace, monospace;
+            resize: vertical;
+        }
+        .auth-panel-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .auth-panel-actions button {
+            padding: 6px 12px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .auth-panel-actions button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+        .auth-banner {
+            padding: 10px 24px;
+            background: rgba(245, 158, 11, 0.12);
+            border-bottom: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fcd34d;
+            font-size: 13px;
+        }
+        .hidden-by-role { display: none !important; }
         .main {
             flex: 1;
             display: flex;
@@ -310,31 +401,489 @@
             overflow-y: auto;
             white-space: pre-wrap;
         }
+        .sidebar-toggle-btn {
+            margin: 12px 16px 0;
+            padding: 8px 12px;
+            width: calc(100% - 32px);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: var(--muted);
+            font-size: 12px;
+            cursor: pointer;
+            text-align: left;
+        }
+        .source-actions {
+            padding: 12px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+        .source-actions .upload-btn.secondary {
+            background: transparent;
+            border: 1px dashed var(--border);
+            color: var(--text);
+        }
+        .source-actions .upload-btn.secondary:hover {
+            border-color: var(--accent);
+            color: #93c5fd;
+        }
+        .folder-path-row {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .folder-path-row input {
+            padding: 8px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 12px;
+        }
+        .folder-path-row button {
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .folder-browse-overlay {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background: rgba(0, 0, 0, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .folder-browse-overlay[hidden] {
+            display: none !important;
+            pointer-events: none;
+        }
+        .folder-browse-modal {
+            width: min(520px, 100%);
+            max-height: min(70vh, 560px);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+        }
+        .folder-browse-header {
+            padding: 14px 16px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .folder-browse-header h4 { margin: 0; font-size: 14px; font-weight: 600; }
+        .folder-browse-close {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 20px;
+            cursor: pointer;
+            line-height: 1;
+        }
+        .folder-browse-path {
+            padding: 8px 16px;
+            font-size: 11px;
+            color: var(--muted);
+            border-bottom: 1px solid var(--border);
+            word-break: break-all;
+        }
+        .folder-browse-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+        .folder-browse-item {
+            width: 100%;
+            text-align: left;
+            padding: 10px 12px;
+            margin-bottom: 4px;
+            border-radius: 8px;
+            border: 1px solid transparent;
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .folder-browse-item:hover {
+            border-color: var(--accent);
+            background: rgba(59, 130, 246, 0.08);
+        }
+        .folder-browse-item .meta { font-size: 11px; color: var(--muted); flex-shrink: 0; }
+        .folder-browse-footer {
+            padding: 12px 16px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            justify-content: flex-end;
+        }
+        .folder-browse-footer .hint {
+            flex: 1 1 100%;
+            font-size: 11px;
+            color: var(--muted);
+        }
+        .folder-browse-footer button {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            color: var(--text);
+            font-size: 12px;
+            cursor: pointer;
+        }
+        .folder-browse-footer button.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: #fff;
+        }
+        .folder-browse-empty {
+            padding: 24px;
+            text-align: center;
+            color: var(--muted);
+            font-size: 12px;
+        }
+        .folder-browse-open-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            align-items: center;
+        }
+        .folder-browse-open-row input {
+            flex: 1;
+            min-width: 160px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: inherit;
+            font-size: 12px;
+        }
+        .folder-browse-open-row button {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .folder-browse-open-row button.primary {
+            border-color: rgba(59, 130, 246, 0.5);
+            color: #93c5fd;
+        }
+        .source-section-label {
+            font-size: 11px;
+            color: var(--muted);
+            margin: 14px 0 8px;
+            letter-spacing: 0.02em;
+        }
+        .source-section-label:first-child { margin-top: 0; }
+        .folder-path-row input[type="text"] {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: inherit;
+            font-size: 12px;
+            margin-top: 6px;
+        }
+        .folder-path-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .folder-path-actions button {
+            flex: 1;
+            padding: 8px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .folder-path-actions button.primary {
+            border-color: rgba(59, 130, 246, 0.45);
+            color: #93c5fd;
+        }
+        .sidebar-collapsed .sidebar {
+            width: 0;
+            min-width: 0;
+            border: none;
+            overflow: hidden;
+        }
+        .admin-gear summary {
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--muted);
+            list-style: none;
+        }
+        .admin-gear summary::-webkit-details-marker { display: none; }
+        .admin-settings-sheet {
+            position: fixed;
+            inset: 0;
+            z-index: 100;
+            background: rgba(0,0,0,0.55);
+            display: flex;
+            justify-content: flex-end;
+        }
+        .admin-settings-sheet[hidden] { display: none; }
+        .admin-settings-inner {
+            width: min(420px, 100vw);
+            height: 100%;
+            overflow-y: auto;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            padding: 16px;
+        }
+        .admin-settings-inner h3 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .admin-settings-inner .close-sheet {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .tool-badge {
+            display: inline-block;
+            margin-bottom: 8px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            background: rgba(34, 197, 94, 0.15);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            color: #86efac;
+        }
+        header h1 { font-weight: 500; letter-spacing: -0.02em; }
+        .header-links { display: flex; gap: 8px; font-size: 12px; flex-wrap: wrap; align-items: center; }
+        .header-links a,
+        .header-links button.header-link-btn {
+            color: var(--muted);
+            text-decoration: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid transparent;
+            background: transparent;
+            font-size: 12px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .header-links a:hover,
+        .header-links button.header-link-btn:hover {
+            color: #93c5fd;
+            border-color: var(--border);
+            background: rgba(255,255,255,0.04);
+        }
+        .tools-menu {
+            position: relative;
+            font-size: 12px;
+        }
+        .tools-menu summary {
+            cursor: pointer;
+            list-style: none;
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            color: var(--text);
+            background: var(--surface);
+        }
+        .tools-menu summary::-webkit-details-marker { display: none; }
+        .tools-menu-panel {
+            position: absolute;
+            right: 0;
+            top: calc(100% + 6px);
+            min-width: 200px;
+            padding: 6px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--surface);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+            z-index: 50;
+        }
+        .tools-menu-panel button,
+        .tools-menu-panel a {
+            display: block;
+            width: 100%;
+            text-align: left;
+            padding: 8px 10px;
+            border: none;
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text);
+            font-size: 12px;
+            cursor: pointer;
+            text-decoration: none;
+        }
+        .tools-menu-panel button:hover,
+        .tools-menu-panel a:hover { background: rgba(255,255,255,0.06); }
+        .tools-menu-panel hr {
+            border: none;
+            border-top: 1px solid var(--border);
+            margin: 4px 0;
+        }
+        .sidebar-quick-links {
+            padding: 8px 16px 12px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .sidebar-quick-links a,
+        .sidebar-quick-links button {
+            font-size: 12px;
+            color: var(--muted);
+            text-decoration: none;
+            text-align: left;
+            padding: 6px 8px;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            background: transparent;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .sidebar-quick-links a:hover,
+        .sidebar-quick-links button:hover {
+            color: #93c5fd;
+            border-color: rgba(59, 130, 246, 0.35);
+        }
     </style>
 </head>
 <body>
     <header>
-        <h1>企业知识库问答 Agent</h1>
-        <div style="display:flex;align-items:center;gap:16px">
-            <a href="/eval-dashboard.html" style="font-size:13px;color:#3b82f6;text-decoration:none">📊 评测看板</a>
-            <a href="/middleware-map.html" style="font-size:13px;color:#3b82f6;text-decoration:none">🧩 中间件导图</a>
-            <div class="status" id="status">加载中...</div>
+        <h1>知识库</h1>
+        <div class="header-right">
+            <div class="identity-bar" id="identityBar">
+                <span class="identity-chip" id="tenantLabel" title="">租户</span>
+                <span class="identity-meta" id="userLabel">—</span>
+                <span class="identity-role" id="roleLabel">—</span>
+                <button type="button" id="logoutBtn" style="display:none;padding:4px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">退出</button>
+            </div>
+            <div class="header-links">
+                <button type="button" id="openSourcesBtn" class="header-link-btn">来源</button>
+                <button type="button" id="openAdvancedBtn" class="header-link-btn hidden-by-role">知识库参数</button>
+                <a href="/eval-dashboard.html" target="_blank" rel="noopener">评测看板</a>
+                <a href="/middleware-map.html" target="_blank" rel="noopener">中间件导图</a>
+                <details class="tools-menu" id="toolsMenu">
+                    <summary>更多</summary>
+                    <div class="tools-menu-panel">
+                        <button type="button" id="menuToggleSourcesBtn">展开 / 收起来源</button>
+                        <button type="button" id="menuRagSettingsBtn" class="hidden-by-role">知识库参数…</button>
+                        <hr>
+                        <a href="/eval-dashboard.html" target="_blank" rel="noopener">评测看板</a>
+                        <a href="/middleware-map.html" target="_blank" rel="noopener">中间件导图</a>
+                    </div>
+                </details>
+            </div>
+            <details class="auth-panel" id="authPanel">
+                <summary>令牌</summary>
+                <div class="auth-panel-body">
+                    <div>联调 JWT（<code>generate_token.py</code>）</div>
+                    <textarea id="tokenInput" placeholder="Bearer 后的 token"></textarea>
+                    <div class="auth-panel-actions">
+                        <button type="button" class="primary" id="saveTokenBtn">保存并刷新</button>
+                        <button type="button" id="clearTokenBtn">清除</button>
+                    </div>
+                </div>
+            </details>
+            <div class="status" id="status">—</div>
         </div>
     </header>
-    <div class="main">
-        <aside class="sidebar">
-            <h2>知识库文档</h2>
-            <div class="upload-area">
+    <div class="auth-banner" id="authBanner" hidden>已启用鉴权：请先保存有效的 Bearer Token 后再使用问答与文档功能。</div>
+    <div class="main sidebar-collapsed" id="mainLayout">
+        <aside class="sidebar" id="sourcesSidebar">
+            <button type="button" class="sidebar-toggle-btn" id="closeSourcesBtn">← 收起来源</button>
+            <h2>来源与导入</h2>
+            <div class="source-actions" id="uploadArea">
+                <div class="source-section-label">本地上传</div>
                 <label class="upload-btn">
-                    上传文档
+                    上传文件
                     <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.md,.txt,.html">
                 </label>
+                <label class="upload-btn secondary">
+                    选择文件夹（Markdown）
+                    <input type="file" id="folderInput" webkitdirectory multiple accept=".md,.markdown">
+                </label>
+                <div class="source-section-label">服务端 Markdown 目录</div>
+                <div class="folder-path-row" id="serverFolderRow">
+                    <input type="text" id="serverFolderPath" placeholder="绝对路径，如 /vol1/... 或 ~/docs（可粘贴后导入）" title="支持自定义路径；不在白名单时可登记为导入根">
+                    <div class="folder-path-actions">
+                        <button type="button" id="serverFolderBrowseBtn">浏览…</button>
+                        <button type="button" id="serverFolderImportBtn" class="primary">导入此路径</button>
+                    </div>
+                </div>
+                <div class="source-section-label" id="teaSectionLabel" style="display:none">TEA 同步</div>
+                <button type="button" class="upload-btn secondary hidden-by-role" id="teaIngestBtn" style="display:none">同步 TEA 报告</button>
+                <button type="button" class="upload-btn secondary hidden-by-role" id="teaIngestDocsBtn" style="display:none">同步 TEA docs</button>
             </div>
-            <div class="settings-panel">
-                <h3>
-                    RAG 参数
-                    <button type="button" id="resetSettingsBtn">恢复默认</button>
-                </h3>
+            <div class="source-section-label">已入库文档</div>
+            <div class="doc-list" id="docList"></div>
+        </aside>
+        <section class="chat-area">
+            <div class="messages" id="messages">
+                <div class="message bot">你好。可以问企业制度文档；若已启用 TEA，也可问「市场天气」「最新 SEED」等。</div>
+            </div>
+            <div class="input-area">
+                <input type="text" id="questionInput" placeholder="输入问题…" />
+                <button id="sendBtn">发送</button>
+            </div>
+        </section>
+    </div>
+
+    <div class="folder-browse-overlay" id="folderBrowseOverlay" hidden>
+        <div class="folder-browse-modal" role="dialog" aria-labelledby="folderBrowseTitle">
+            <div class="folder-browse-header">
+                <h4 id="folderBrowseTitle">选择服务端目录</h4>
+                <button type="button" class="folder-browse-close" id="folderBrowseCloseBtn" aria-label="关闭">×</button>
+            </div>
+            <div class="folder-browse-path" id="folderBrowsePathLabel">加载中…</div>
+            <div class="folder-browse-open-row">
+                <input type="text" id="folderBrowseCustomPath" placeholder="输入或粘贴服务端绝对路径">
+                <button type="button" id="folderBrowseOpenPathBtn">打开</button>
+                <button type="button" class="primary" id="folderBrowseRegisterBtn" hidden>登记为导入根并打开</button>
+            </div>
+            <div class="folder-browse-list" id="folderBrowseList"></div>
+            <div class="folder-browse-footer">
+                <div class="hint" id="folderBrowseHint">点文件夹进入；在当前目录可导入（含子目录 Markdown）</div>
+                <button type="button" id="folderBrowseUpBtn">上一级</button>
+                <button type="button" id="folderBrowseCancelBtn">取消</button>
+                <button type="button" class="primary" id="folderBrowseImportBtn">导入此目录</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="admin-settings-sheet" id="advancedSettingsSheet" hidden>
+        <div class="admin-settings-inner">
+            <h3>知识库参数 <button type="button" class="close-sheet" id="closeAdvancedBtn" aria-label="关闭">×</button></h3>
+            <p style="margin-bottom:12px"><button type="button" id="resetSettingsBtn" style="font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">恢复默认</button></p>
+            <div class="settings-panel" id="settingsPanel" style="padding:0;border:none">
 
                 <div class="settings-section">
                     <h4>检索</h4>
@@ -411,6 +960,21 @@
                     </div>
                 </div>
 
+                <div class="settings-section" id="teaEvalSection" hidden>
+                    <h4>TEA 模拟评估</h4>
+                    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">只算不买，等价 <code>tea eval</code>，不写交易计划。需管理员确认。</p>
+                    <div class="field">
+                        <label for="teaEvalCodeInput">股票代码（6 位）</label>
+                        <input type="text" id="teaEvalCodeInput" maxlength="6" pattern="\d{6}" placeholder="600519">
+                    </div>
+                    <div class="field-row">
+                        <label for="teaEvalConfirmInput">我已知悉为模拟评估</label>
+                        <input type="checkbox" id="teaEvalConfirmInput">
+                    </div>
+                    <button type="button" class="primary" id="teaEvalRunBtn">执行模拟评估</button>
+                    <pre id="teaEvalOutput" style="margin-top:10px;font-size:11px;white-space:pre-wrap;max-height:200px;overflow:auto;background:var(--surface);padding:8px;border-radius:8px;display:none"></pre>
+                </div>
+
                 <div class="settings-section">
                     <h4>索引</h4>
                     <div class="field">
@@ -434,22 +998,258 @@
                 </div>
                 <div class="preview-box" id="previewBox" hidden></div>
             </div>
-            <div class="doc-list" id="docList"></div>
-        </aside>
-        <section class="chat-area">
-            <div class="messages" id="messages">
-                <div class="message bot">你好！我是企业知识库助手。可以问我关于退款政策、远程办公制度、IT 服务台 FAQ 等问题。</div>
-            </div>
-            <div class="input-area">
-                <input type="text" id="questionInput" placeholder="输入你的问题，例如：退款需要几天到账？" />
-                <button id="sendBtn">发送</button>
-            </div>
-        </section>
+        </div>
     </div>
 
     <script>
+        const TOKEN_STORAGE_KEY = 'kb_access_token';
+        const ROLE_LABELS = { viewer: '查看者', editor: '编辑者', admin: '管理员' };
+
         let conversationId = null;
         let ragSettings = null;
+        let currentMe = null;
+        let authEnabled = false;
+        let appStarted = false;
+        let uiConfig = { teaEnabled: false, teaKbTenant: 'tea' };
+
+        function getStoredToken() {
+            return sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
+        }
+
+        function apiFetch(url, options = {}) {
+            const headers = new Headers(options.headers || {});
+            const token = getStoredToken();
+            if (token) headers.set('Authorization', `Bearer ${token}`);
+            return fetch(url, { ...options, headers });
+        }
+
+        function hasAnyRole(roles, allowed) {
+            return roles.some(r => allowed.includes(r));
+        }
+
+        function formatRoles(roles) {
+            if (!roles?.length) return '—';
+            return roles.map(r => ROLE_LABELS[r] || r).join(' · ');
+        }
+
+        function applyRoleUi(me) {
+            const canUpload = hasAnyRole(me.roles, ['editor', 'admin']);
+            const canRagSettings = hasAnyRole(me.roles, ['admin', 'editor']);
+            const canTeaEvalAdmin = hasAnyRole(me.roles, ['admin']);
+            document.getElementById('uploadArea').classList.toggle('hidden-by-role', !canUpload);
+            document.getElementById('openAdvancedBtn').classList.toggle('hidden-by-role', !canRagSettings);
+            document.getElementById('menuRagSettingsBtn').classList.toggle('hidden-by-role', !canRagSettings);
+            const teaBtn = document.getElementById('teaIngestBtn');
+            const teaDocsBtn = document.getElementById('teaIngestDocsBtn');
+            const teaSectionLabel = document.getElementById('teaSectionLabel');
+            const showTea = uiConfig.teaEnabled && me.tenantId === uiConfig.teaKbTenant && canUpload;
+            teaBtn.style.display = showTea ? 'block' : 'none';
+            teaDocsBtn.style.display = showTea ? 'block' : 'none';
+            if (teaSectionLabel) teaSectionLabel.style.display = showTea ? 'block' : 'none';
+            if (showTea) {
+                teaBtn.classList.remove('hidden-by-role');
+                teaDocsBtn.classList.remove('hidden-by-role');
+            }
+            const teaEvalSection = document.getElementById('teaEvalSection');
+            const showTeaEval = uiConfig.teaEnabled && me.tenantId === uiConfig.teaKbTenant && canTeaEvalAdmin;
+            teaEvalSection.hidden = !showTeaEval;
+        }
+
+        function closeToolsMenu() {
+            const menu = document.getElementById('toolsMenu');
+            if (menu) menu.open = false;
+        }
+
+        function closeAuthPanel() {
+            const panel = document.getElementById('authPanel');
+            if (panel) panel.open = false;
+        }
+
+        function closeFolderBrowseModal() {
+            const overlay = document.getElementById('folderBrowseOverlay');
+            if (!overlay) return;
+            overlay.hidden = true;
+            overlay.setAttribute('aria-hidden', 'true');
+        }
+
+        function closeAllBlockingUi() {
+            closeFolderBrowseModal();
+            closeAdvancedSheet();
+            closeToolsMenu();
+            closeAuthPanel();
+        }
+
+        function updateSourcesToggleUi() {
+            const collapsed = document.getElementById('mainLayout').classList.contains('sidebar-collapsed');
+            const btn = document.getElementById('openSourcesBtn');
+            if (btn) btn.textContent = collapsed ? '来源' : '收起来源';
+        }
+
+        function renderIdentity(me) {
+            currentMe = me;
+            const tenantEl = document.getElementById('tenantLabel');
+            if (!me.authEnabled && me.tenantId === 'default') {
+                tenantEl.textContent = '演示租户';
+            } else {
+                tenantEl.textContent = me.tenantDisplayName || me.tenantId;
+            }
+            tenantEl.title = `组织 ID: ${me.tenantId}`;
+            document.getElementById('userLabel').textContent = me.displayName || me.userId;
+            document.getElementById('roleLabel').textContent = formatRoles(me.roles);
+            const logoutBtn = document.getElementById('logoutBtn');
+            logoutBtn.style.display = authEnabled && getStoredToken() ? 'inline-block' : 'none';
+            applyRoleUi(me);
+            document.getElementById('authBanner').hidden = true;
+        }
+
+        function renderDemoIdentity() {
+            document.getElementById('tenantLabel').textContent = '演示租户';
+            document.getElementById('tenantLabel').title = '组织 ID: default';
+            document.getElementById('userLabel').textContent = '匿名用户';
+            document.getElementById('roleLabel').textContent = '管理员（未启用鉴权）';
+            document.getElementById('logoutBtn').style.display = 'none';
+            document.getElementById('uploadArea').classList.remove('hidden-by-role');
+            document.getElementById('openAdvancedBtn').classList.remove('hidden-by-role');
+            document.getElementById('menuRagSettingsBtn').classList.remove('hidden-by-role');
+        }
+
+        function toggleSourcesPanel() {
+            const layout = document.getElementById('mainLayout');
+            layout.classList.toggle('sidebar-collapsed');
+            updateSourcesToggleUi();
+        }
+
+        async function loadUiConfig() {
+            try {
+                const res = await fetch('/api/ui/config');
+                if (res.ok) uiConfig = await res.json();
+            } catch { /* ignore */ }
+        }
+
+        function openSourcesPanel() {
+            document.getElementById('mainLayout').classList.remove('sidebar-collapsed');
+            updateSourcesToggleUi();
+        }
+        function closeSourcesPanel() {
+            document.getElementById('mainLayout').classList.add('sidebar-collapsed');
+            updateSourcesToggleUi();
+        }
+        function openAdvancedSheet() {
+            closeToolsMenu();
+            closeFolderBrowseModal();
+            document.getElementById('advancedSettingsSheet').hidden = false;
+            loadRagSettings();
+        }
+        function closeAdvancedSheet() {
+            document.getElementById('advancedSettingsSheet').hidden = true;
+        }
+
+        async function loadAuthConfig() {
+            const res = await fetch('/api/auth/config');
+            const data = await res.json();
+            authEnabled = !!data.authEnabled;
+        }
+
+        async function refreshIdentity() {
+            const saved = getStoredToken();
+            if (saved) document.getElementById('tokenInput').value = saved;
+
+            if (!authEnabled) {
+                document.getElementById('authBanner').hidden = true;
+                try {
+                    const res = await apiFetch('/api/me');
+                    if (res.ok) {
+                        renderIdentity(await res.json());
+                        return true;
+                    }
+                } catch { /* fallback */ }
+                renderDemoIdentity();
+                return true;
+            }
+
+            if (!saved) {
+                renderDemoIdentity();
+                document.getElementById('tenantLabel').textContent = '未登录';
+                document.getElementById('tenantLabel').title = '';
+                document.getElementById('userLabel').textContent = '请保存 Token';
+                document.getElementById('roleLabel').textContent = '—';
+                document.getElementById('uploadArea').classList.add('hidden-by-role');
+                document.getElementById('openAdvancedBtn').classList.add('hidden-by-role');
+                document.getElementById('menuRagSettingsBtn').classList.add('hidden-by-role');
+                document.getElementById('authBanner').hidden = false;
+                return false;
+            }
+
+            const res = await apiFetch('/api/me');
+            if (!res.ok) {
+                document.getElementById('authBanner').hidden = false;
+                document.getElementById('authBanner').textContent =
+                    'Token 无效或已过期，请重新生成并保存。';
+                return false;
+            }
+            renderIdentity(await res.json());
+            document.getElementById('authBanner').hidden = true;
+            return true;
+        }
+
+        async function startApp() {
+            if (appStarted) {
+                await loadDocuments();
+                await loadHealth();
+                return;
+            }
+            const res = await apiFetch('/api/chat/conversation', { method: 'POST' });
+            if (!res.ok) {
+                throw new Error('无法创建会话');
+            }
+            const data = await res.json();
+            conversationId = data.conversationId;
+            appStarted = true;
+            await loadHealth();
+            await loadDocuments();
+        }
+
+        async function init() {
+            updateSourcesToggleUi();
+            await loadAuthConfig();
+            await loadUiConfig();
+            const ok = await refreshIdentity();
+            if (!ok) return;
+            try {
+                await startApp();
+            } catch {
+                document.getElementById('status').textContent = '服务未连接或鉴权失败';
+            }
+        }
+
+        document.getElementById('saveTokenBtn').addEventListener('click', async () => {
+            const raw = document.getElementById('tokenInput').value.trim();
+            if (raw.startsWith('Bearer ')) {
+                sessionStorage.setItem(TOKEN_STORAGE_KEY, raw.slice(7).trim());
+            } else if (raw) {
+                sessionStorage.setItem(TOKEN_STORAGE_KEY, raw);
+            } else {
+                sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+            }
+            appStarted = false;
+            conversationId = null;
+            const ok = await refreshIdentity();
+            if (ok) {
+                await startApp();
+            }
+        });
+
+        document.getElementById('clearTokenBtn').addEventListener('click', async () => {
+            sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+            document.getElementById('tokenInput').value = '';
+            appStarted = false;
+            conversationId = null;
+            await refreshIdentity();
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            document.getElementById('clearTokenBtn').click();
+        });
 
         const DEFAULT_SETTINGS = {
             topK: 4,
@@ -469,15 +1269,6 @@
             hybridAlpha: 0.5,
             rrfK: 60,
         };
-
-        async function init() {
-            const res = await fetch('/api/chat/conversation', { method: 'POST' });
-            const data = await res.json();
-            conversationId = data.conversationId;
-            await loadHealth();
-            await loadDocuments();
-            await loadRagSettings();
-        }
 
         function bindRangeInput(rangeId, valueId, formatter) {
             const range = document.getElementById(rangeId);
@@ -624,7 +1415,8 @@
         }
 
         async function loadRagSettings() {
-            const res = await fetch('/api/settings/rag');
+            const res = await apiFetch('/api/settings/rag');
+            if (!res.ok) return;
             ragSettings = await res.json();
             fillSettingsForm(ragSettings);
         }
@@ -635,7 +1427,7 @@
             const btn = document.getElementById('applySettingsBtn');
             btn.disabled = true;
             try {
-                const res = await fetch('/api/settings/rag', {
+                const res = await apiFetch('/api/settings/rag', {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload),
@@ -659,7 +1451,7 @@
             btn.disabled = true;
             btn.textContent = '重建中...';
             try {
-                const res = await fetch('/api/settings/rag/reindex', { method: 'POST' });
+                const res = await apiFetch('/api/settings/rag/reindex', { method: 'POST' });
                 const data = await res.json();
                 if (!res.ok) {
                     throw new Error(data.detail || '重建索引失败');
@@ -686,7 +1478,7 @@
             box.textContent = '检索中...';
 
             try {
-                const res = await fetch(`/api/chat/sources?question=${encodeURIComponent(question)}`);
+                const res = await apiFetch(`/api/chat/sources?question=${encodeURIComponent(question)}`);
                 const sources = await res.json();
                 if (!sources.length) {
                     box.textContent = '未检索到相关片段，请确认知识库已有文档。';
@@ -705,7 +1497,7 @@
             btn.disabled = true;
             btn.textContent = '同步中...';
             try {
-                const res = await fetch('/api/settings/rag/sync-es', { method: 'POST' });
+                const res = await apiFetch('/api/settings/rag/sync-es', { method: 'POST' });
                 const data = await res.json();
                 if (!res.ok) {
                     throw new Error(data.detail || 'ES 同步失败');
@@ -742,9 +1534,9 @@
                 const res = await fetch('/api/health');
                 const data = await res.json();
                 document.getElementById('status').textContent =
-                    `已就绪 ${data.ready_documents}/${data.documents} 篇 · ${data.retrievalMode} · Vector:${data.vectorStore}/${data.vectorStatus} · Storage:${data.storageBackend} · ES:${data.esStatus} · Redis:${data.redisStatus}`;
+                    `${data.ready_documents} 篇就绪`;
             } catch {
-                document.getElementById('status').textContent = '服务未连接';
+                document.getElementById('status').textContent = '离线';
             }
         }
 
@@ -756,7 +1548,7 @@
         }
 
         async function loadDocuments() {
-            const res = await fetch('/api/documents');
+            const res = await apiFetch('/api/documents');
             const docs = await res.json();
             const list = document.getElementById('docList');
             list.innerHTML = docs.map(d => `
@@ -776,7 +1568,7 @@
             for (let i = 0; i < maxAttempts; i++) {
                 await new Promise(r => setTimeout(r, 2000));
                 try {
-                    const res = await fetch(`/api/jobs/${jobId}`);
+                    const res = await apiFetch(`/api/jobs/${jobId}`);
                     if (!res.ok) continue;
                     const job = await res.json();
                     if (job.status === 'COMPLETED') {
@@ -850,12 +1642,62 @@
 
         async function recordCitationClick(filename, question) {
             try {
-                await fetch('/api/metrics/citation', {
+                await apiFetch('/api/metrics/citation', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ filename, question, conversationId }),
                 });
             } catch { /* ignore */ }
+        }
+
+        function describeHttpFailure(status, detail) {
+            const msg = typeof detail === 'string' ? detail : '';
+            if (status === 401) {
+                if (authEnabled) {
+                    return msg || '鉴权失败：请在「访问令牌（联调）」中保存有效 Token（或 Token 已过期）。';
+                }
+                return msg || '未授权 (401)';
+            }
+            if (status === 403) return msg || '无权限执行此操作 (403)';
+            if (status === 429) return msg || '请求过于频繁，请稍后再试。';
+            if (status >= 500) return msg || '服务内部错误，请查看服务端日志。';
+            return msg || `请求失败 (HTTP ${status})`;
+        }
+
+        async function readJsonDetail(res) {
+            try {
+                const data = await res.json();
+                return data.detail || data.message || '';
+            } catch {
+                return '';
+            }
+        }
+
+        async function consumeChatStream(url, onData) {
+            const res = await apiFetch(url, { headers: { Accept: 'text/event-stream' } });
+            if (!res.ok) {
+                const detail = await readJsonDetail(res);
+                throw new Error(describeHttpFailure(res.status, detail));
+            }
+            if (!res.body) {
+                throw new Error('流式响应不可用，请检查服务状态。');
+            }
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const blocks = buffer.split('\n\n');
+                buffer = blocks.pop() || '';
+                for (const block of blocks) {
+                    for (const line of block.split('\n')) {
+                        if (!line.startsWith('data: ')) continue;
+                        onData(line.slice(6));
+                    }
+                }
+            }
         }
 
         async function sendQuestion() {
@@ -872,36 +1714,81 @@
             botMsg.classList.add('streaming');
             let answerText = '';
             let sources = [];
+            let toolBadge = null;
+
+            if (authEnabled && !getStoredToken()) {
+                botMsg.textContent = '请先保存访问令牌后再提问。';
+                btn.disabled = false;
+                input.focus();
+                return;
+            }
+            if (!conversationId) {
+                botMsg.textContent = '会话未就绪，请保存 Token 后点击「保存并刷新」，或刷新页面。';
+                btn.disabled = false;
+                input.focus();
+                return;
+            }
 
             try {
-                const srcRes = await fetch(`/api/chat/sources?question=${encodeURIComponent(question)}`);
-                if (srcRes.ok) sources = await srcRes.json();
+                const srcRes = await apiFetch(`/api/chat/sources?question=${encodeURIComponent(question)}`);
+                if (srcRes.ok) {
+                    sources = await srcRes.json();
+                } else if (srcRes.status === 401) {
+                    const detail = await readJsonDetail(srcRes);
+                    botMsg.textContent = describeHttpFailure(401, detail);
+                    btn.disabled = false;
+                    input.focus();
+                    return;
+                }
             } catch { /* fallback without sources preview */ }
 
             try {
                 const url = `/api/chat/stream?question=${encodeURIComponent(question)}&conversation_id=${encodeURIComponent(conversationId)}`;
-                await new Promise((resolve, reject) => {
-                    const es = new EventSource(url);
-                    es.onmessage = (e) => {
-                        if (e.data === '[DONE]') {
-                            es.close();
-                            resolve();
-                            return;
+                let streamError = null;
+                await consumeChatStream(url, (data) => {
+                    if (data === '[DONE]') return;
+                    if (data.startsWith('[ERROR]')) {
+                        streamError = data.slice(7);
+                        return;
+                    }
+                    if (data.startsWith('[TOOL_START]')) {
+                        const label = data.slice(12);
+                        if (!toolBadge) {
+                            toolBadge = document.createElement('div');
+                            toolBadge.className = 'tool-badge';
+                            toolBadge.textContent = '已调用 TEA · ' + label;
+                            botMsg.appendChild(toolBadge);
+                        } else {
+                            toolBadge.textContent = '已调用 TEA · ' + label;
                         }
-                        answerText += e.data;
-                        botMsg.innerHTML = renderMarkdown(answerText);
-                    };
-                    es.onerror = () => {
-                        es.close();
-                        if (!answerText) reject(new Error('stream failed'));
-                        else resolve();
-                    };
+                        return;
+                    }
+                    if (data === '[TOOL_END]') return;
+                    if (data.startsWith('[TOOL]')) {
+                        const label = data.slice(6);
+                        if (!toolBadge) {
+                            toolBadge = document.createElement('div');
+                            toolBadge.className = 'tool-badge';
+                            toolBadge.textContent = '已调用 TEA · ' + label;
+                            botMsg.appendChild(toolBadge);
+                        }
+                        return;
+                    }
+                    answerText += data;
+                    botMsg.innerHTML = renderMarkdown(answerText);
+                    if (toolBadge) botMsg.prepend(toolBadge);
                 });
                 botMsg.classList.remove('streaming');
-                appendSources(botMsg, sources, question);
+                if (streamError) {
+                    botMsg.textContent = streamError;
+                } else if (!answerText) {
+                    botMsg.textContent = '未收到回答，请确认 .env 中 LLM API Key 已配置且服务正常。';
+                } else {
+                    appendSources(botMsg, sources, question);
+                }
             } catch (e) {
                 botMsg.classList.remove('streaming');
-                botMsg.textContent = '请求失败，请检查 API Key 配置和服务状态。';
+                botMsg.textContent = e.message || '网络错误，请检查服务是否已启动。';
             }
 
             btn.disabled = false;
@@ -920,7 +1807,7 @@
             formData.append('file', file);
             addMessage(`正在上传: ${file.name}...`, 'bot');
             try {
-                const res = await fetch('/api/documents/upload', { method: 'POST', body: formData });
+                const res = await apiFetch('/api/documents/upload', { method: 'POST', body: formData });
                 const data = await res.json();
                 if (!res.ok) {
                     addMessage(data.detail || '上传失败', 'bot');
@@ -936,6 +1823,307 @@
                 addMessage('上传失败', 'bot');
             }
             e.target.value = '';
+        });
+
+        document.getElementById('folderInput').addEventListener('change', async e => {
+            const files = Array.from(e.target.files || []).filter(f =>
+                /\.(md|markdown)$/i.test(f.name)
+            );
+            if (!files.length) {
+                addMessage('所选文件夹中没有 Markdown 文件', 'bot');
+                e.target.value = '';
+                return;
+            }
+            addMessage(`正在导入 ${files.length} 个 Markdown…`, 'bot');
+            const formData = new FormData();
+            files.forEach(f => formData.append('files', f, f.name));
+            try {
+                const res = await apiFetch('/api/documents/import-md-batch', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (!res.ok) {
+                    addMessage(data.detail || '导入失败', 'bot');
+                    return;
+                }
+                addMessage(`导入完成：成功 ${data.imported}，失败 ${data.failed}`, 'bot');
+                await loadDocuments();
+                await loadHealth();
+                openSourcesPanel();
+            } catch {
+                addMessage('导入失败', 'bot');
+            }
+            e.target.value = '';
+        });
+
+        const folderBrowseOverlay = document.getElementById('folderBrowseOverlay');
+        const folderBrowseList = document.getElementById('folderBrowseList');
+        const folderBrowsePathLabel = document.getElementById('folderBrowsePathLabel');
+        const folderBrowseHint = document.getElementById('folderBrowseHint');
+        const folderBrowseCustomPath = document.getElementById('folderBrowseCustomPath');
+        const folderBrowseRegisterBtn = document.getElementById('folderBrowseRegisterBtn');
+        let folderBrowseCurrentPath = null;
+
+        function syncServerFolderPathInput(path) {
+            const el = document.getElementById('serverFolderPath');
+            if (el && path) el.value = path;
+            if (folderBrowseCustomPath && path) folderBrowseCustomPath.value = path;
+        }
+
+        function openFolderBrowseModal() {
+            const overlay = document.getElementById('folderBrowseOverlay');
+            if (!overlay || !overlay.hidden) return;
+            openSourcesPanel();
+            closeToolsMenu();
+            closeAdvancedSheet();
+            closeAuthPanel();
+            overlay.hidden = false;
+            overlay.setAttribute('aria-hidden', 'false');
+            const preset = document.getElementById('serverFolderPath').value.trim();
+            if (folderBrowseCustomPath) folderBrowseCustomPath.value = preset;
+            if (folderBrowseRegisterBtn) folderBrowseRegisterBtn.hidden = true;
+            loadFolderBrowse(preset || null);
+        }
+
+        async function registerImportRoot(path) {
+            const trimmed = (path || '').trim();
+            if (!trimmed) return false;
+            const res = await apiFetch('/api/documents/import-roots', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path: trimmed }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                folderBrowseList.innerHTML = `<div class="folder-browse-empty">${data.detail || '登记失败'}</div>`;
+                return false;
+            }
+            if (folderBrowseRegisterBtn) folderBrowseRegisterBtn.hidden = true;
+            return true;
+        }
+
+        async function loadFolderBrowse(path) {
+            folderBrowseList.innerHTML = '<div class="folder-browse-empty">加载中…</div>';
+            const qs = path ? `?path=${encodeURIComponent(path)}` : '';
+            const res = await apiFetch(`/api/documents/import-browse${qs}`);
+            const data = await res.json();
+            if (!res.ok) {
+                if (folderBrowseRegisterBtn && path) {
+                    folderBrowseRegisterBtn.hidden = false;
+                    folderBrowseRegisterBtn.dataset.pendingPath = path;
+                }
+                folderBrowseList.innerHTML = `<div class="folder-browse-empty">${data.detail || '无法列出目录'}<br><span style="font-size:11px">若路径在服务器上存在，可点「登记为导入根并打开」。</span></div>`;
+                return null;
+            }
+            if (folderBrowseRegisterBtn) {
+                folderBrowseRegisterBtn.hidden = true;
+                delete folderBrowseRegisterBtn.dataset.pendingPath;
+            }
+            folderBrowseCurrentPath = data.path || null;
+            if (data.path) {
+                folderBrowsePathLabel.textContent = data.path;
+                folderBrowseHint.textContent = `此目录含 ${data.markdownCount ?? 0} 个 Markdown（含子目录）；可进入子文件夹或导入当前目录。`;
+                syncServerFolderPathInput(data.path);
+            } else {
+                folderBrowsePathLabel.textContent = '选择导入根目录';
+                folderBrowseHint.textContent = '点选下方根路径，或在上方粘贴自定义绝对路径后「打开」。不在白名单的目录需先「登记为导入根」。';
+            }
+            document.getElementById('folderBrowseUpBtn').disabled = data.parentPath === null || data.parentPath === undefined;
+            folderBrowseList.innerHTML = '';
+            if (!data.entries || !data.entries.length) {
+                folderBrowseList.innerHTML = '<div class="folder-browse-empty">没有子文件夹；可直接导入当前目录。</div>';
+                return data;
+            }
+            data.entries.forEach(entry => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'folder-browse-item';
+                const meta = entry.markdownCount != null ? `${entry.markdownCount} 个 .md` : '根目录';
+                const src = entry.kind === 'root' && entry.name ? entry.name : entry.name;
+                btn.innerHTML = `<span>📁 ${src}</span><span class="meta">${meta}</span>`;
+                btn.addEventListener('click', () => loadFolderBrowse(entry.path));
+                folderBrowseList.appendChild(btn);
+            });
+            return data;
+        }
+
+        document.getElementById('serverFolderBrowseBtn').addEventListener('click', openFolderBrowseModal);
+        document.getElementById('folderBrowseOpenPathBtn').addEventListener('click', () => {
+            const path = (folderBrowseCustomPath?.value || '').trim();
+            if (!path) {
+                folderBrowseList.innerHTML = '<div class="folder-browse-empty">请先输入路径</div>';
+                return;
+            }
+            syncServerFolderPathInput(path);
+            loadFolderBrowse(path);
+        });
+        if (folderBrowseRegisterBtn) {
+            folderBrowseRegisterBtn.addEventListener('click', async () => {
+                const path = folderBrowseRegisterBtn.dataset.pendingPath
+                    || (folderBrowseCustomPath?.value || '').trim();
+                if (!path) return;
+                const ok = await registerImportRoot(path);
+                if (ok) await loadFolderBrowse(path);
+            });
+        }
+        document.getElementById('folderBrowseCloseBtn').addEventListener('click', closeFolderBrowseModal);
+        document.getElementById('folderBrowseCancelBtn').addEventListener('click', closeFolderBrowseModal);
+        folderBrowseOverlay.addEventListener('click', e => {
+            if (e.target === folderBrowseOverlay) closeFolderBrowseModal();
+        });
+        folderBrowseOverlay.querySelector('.folder-browse-modal').addEventListener('click', e => {
+            e.stopPropagation();
+        });
+        document.getElementById('folderBrowseUpBtn').addEventListener('click', async () => {
+            const qs = folderBrowseCurrentPath
+                ? `?path=${encodeURIComponent(folderBrowseCurrentPath)}`
+                : '';
+            const res = await apiFetch(`/api/documents/import-browse${qs}`);
+            const data = await res.json();
+            if (!res.ok) return;
+            if (data.parentPath === '' || data.parentPath === null) {
+                loadFolderBrowse(null);
+            } else if (data.parentPath) {
+                loadFolderBrowse(data.parentPath);
+            }
+        });
+        document.getElementById('folderBrowseImportBtn').addEventListener('click', async () => {
+            const path = folderBrowseCurrentPath || document.getElementById('serverFolderPath').value.trim();
+            if (!path) {
+                addMessage('请先进入要导入的目录', 'bot');
+                return;
+            }
+            closeFolderBrowseModal();
+            await importServerFolder(path);
+        });
+
+        async function importServerFolder(path) {
+            if (!path) {
+                addMessage('请填写或浏览选择服务端目录', 'bot');
+                return;
+            }
+            openSourcesPanel();
+            addMessage('正在扫描并导入…', 'bot');
+            try {
+                let res = await apiFetch('/api/documents/import-folder', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ folderPath: path, recursive: true }),
+                });
+                let data = await res.json();
+                if (!res.ok && res.status === 400 && String(data.detail || '').includes('不在允许范围')) {
+                    const registered = await registerImportRoot(path);
+                    if (registered) {
+                        res = await apiFetch('/api/documents/import-folder', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ folderPath: path, recursive: true }),
+                        });
+                        data = await res.json();
+                    }
+                }
+                if (!res.ok) {
+                    addMessage(data.detail || '导入失败', 'bot');
+                    return;
+                }
+                addMessage(`目录导入：成功 ${data.imported}，失败 ${data.failed}`, 'bot');
+                await loadDocuments();
+                await loadHealth();
+            } catch {
+                addMessage('导入失败', 'bot');
+            }
+        }
+
+        document.getElementById('serverFolderImportBtn').addEventListener('click', () => {
+            importServerFolder(document.getElementById('serverFolderPath').value.trim());
+        });
+
+        document.getElementById('teaIngestBtn').addEventListener('click', async () => {
+            addMessage('正在同步 TEA 报告…', 'bot');
+            try {
+                const res = await apiFetch('/api/integrations/tea/ingest', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) {
+                    addMessage(data.detail || 'TEA 同步失败', 'bot');
+                    return;
+                }
+                addMessage(`TEA 报告入库：成功 ${data.imported}，失败 ${data.failed}`, 'bot');
+                await loadDocuments();
+            } catch {
+                addMessage('TEA 同步失败', 'bot');
+            }
+        });
+
+        document.getElementById('teaIngestDocsBtn').addEventListener('click', async () => {
+            addMessage('正在同步 TEA docs…', 'bot');
+            try {
+                const res = await apiFetch('/api/integrations/tea/ingest?include_docs=true', { method: 'POST' });
+                const data = await res.json();
+                if (!res.ok) {
+                    addMessage(data.detail || 'TEA docs 同步失败', 'bot');
+                    return;
+                }
+                addMessage(`TEA docs 入库：成功 ${data.imported}，失败 ${data.failed}`, 'bot');
+                await loadDocuments();
+            } catch {
+                addMessage('TEA docs 同步失败', 'bot');
+            }
+        });
+
+        document.getElementById('teaEvalRunBtn').addEventListener('click', async () => {
+            const code = (document.getElementById('teaEvalCodeInput').value || '').trim();
+            const confirm = document.getElementById('teaEvalConfirmInput').checked;
+            const outEl = document.getElementById('teaEvalOutput');
+            if (!/^\d{6}$/.test(code)) {
+                outEl.style.display = 'block';
+                outEl.textContent = '请输入 6 位数字股票代码';
+                return;
+            }
+            if (!confirm) {
+                outEl.style.display = 'block';
+                outEl.textContent = '请勾选确认后再执行';
+                return;
+            }
+            outEl.style.display = 'block';
+            outEl.textContent = '执行中…';
+            try {
+                const res = await apiFetch('/api/integrations/tea/eval', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code, confirm: true }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    outEl.textContent = data.detail || '评估失败';
+                    return;
+                }
+                outEl.textContent = data.text || '（无输出）';
+                addMessage(`TEA 模拟评估 ${code} 已完成`, 'bot');
+            } catch {
+                outEl.textContent = '请求失败';
+            }
+        });
+
+        document.getElementById('openSourcesBtn').addEventListener('click', toggleSourcesPanel);
+        document.getElementById('closeSourcesBtn').addEventListener('click', closeSourcesPanel);
+        document.getElementById('menuToggleSourcesBtn').addEventListener('click', () => {
+            toggleSourcesPanel();
+            closeToolsMenu();
+        });
+        document.getElementById('menuRagSettingsBtn').addEventListener('click', openAdvancedSheet);
+        document.getElementById('openAdvancedBtn').addEventListener('click', openAdvancedSheet);
+        document.getElementById('closeAdvancedBtn').addEventListener('click', closeAdvancedSheet);
+        document.getElementById('advancedSettingsSheet').addEventListener('click', ev => {
+            if (ev.target.id === 'advancedSettingsSheet') closeAdvancedSheet();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape') closeAllBlockingUi();
+        });
+
+        document.addEventListener('click', e => {
+            const menu = document.getElementById('toolsMenu');
+            if (menu?.open && !menu.contains(e.target)) {
+                menu.open = false;
+            }
         });
 
         init();

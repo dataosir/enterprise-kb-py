@@ -39,8 +39,8 @@ class S3ObjectStorage:
   def status(self) -> str:
     return "connected"
 
-  def put_upload(self, doc_id: str, filename: str, content: bytes) -> str:
-    key = f"uploads/{doc_id}/{filename}"
+  def put_upload(self, tenant_id: str, doc_id: str, filename: str, content: bytes) -> str:
+    key = f"uploads/{tenant_id}/{doc_id}/{filename}"
     self._client.put_object(Bucket=self.bucket, Key=key, Body=content)
     return f"s3://{self.bucket}/{key}"
 

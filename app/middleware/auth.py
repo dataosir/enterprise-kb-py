@@ -20,6 +20,7 @@ PUBLIC_API_PATHS = {
     "/api/health",
     "/api/eval/dashboard",
     "/api/middleware/map",
+    "/api/auth/config",
 }
 
 
@@ -81,10 +82,17 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         auth_header = request.headers.get("Authorization", "")
-        if not auth_header.startswith("Bearer "):
+        token: str | None = None
+        if auth_header.startswith("Bearer "):
+            token = auth_header[7:].strip()
+        else:
+            query_token = request.query_params.get("access_token")
+            if query_token:
+                token = query_token.strip()
+
+        if not token:
             return JSONResponse(status_code=401, content={"detail": "缺少 Authorization: Bearer <token>"})
 
-        token = auth_header[7:].strip()
         payload = verify_access_token(token)
         if not payload:
             return JSONResponse(status_code=401, content={"detail": "无效或已过期的 Token"})

@@ -19,6 +19,7 @@ INDEX_BODY: dict[str, Any] = {
             "doc_id": {"type": "keyword"},
             "chunk_id": {"type": "keyword"},
             "filename": {"type": "keyword"},
+            "tenant_id": {"type": "keyword"},
             "content": {
                 "type": "text",
                 "analyzer": "ik_max_word",
@@ -102,6 +103,7 @@ class ElasticsearchStore:
                     "doc_id": str(chunk.metadata.get("doc_id", "")),
                     "chunk_id": chunk_id,
                     "filename": str(chunk.metadata.get("filename", "unknown")),
+                    "tenant_id": str(chunk.metadata.get("tenant_id", "default")),
                     "content": chunk.page_content,
                     "created_at": now,
                 }
@@ -113,7 +115,7 @@ class ElasticsearchStore:
         client.bulk(operations=operations, refresh=True)
         return len(operations) // 2
 
-    def delete_by_doc_id(self, doc_id: str) -> int:
+    def delete_by_doc_id(self, doc_id: str, *, tenant_id: str | None = None) -> int:
         if not self.available:
             return 0
 
@@ -121,9 +123,13 @@ class ElasticsearchStore:
         if not client.indices.exists(index=self.index_name):
             return 0
 
+        must: list[dict[str, Any]] = [{"term": {"doc_id": doc_id}}]
+        if tenant_id:
+            must.append({"term": {"tenant_id": tenant_id}})
+
         result = client.delete_by_query(
             index=self.index_name,
-            body={"query": {"term": {"doc_id": doc_id}}},
+            body={"query": {"bool": {"must": must}}},
             refresh=True,
         )
         return int(result.get("deleted", 0))
@@ -137,7 +143,7 @@ class ElasticsearchStore:
             client.indices.delete(index=self.index_name)
         self.ensure_index()
 
-    def search(self, query: str, size: int) -> list[Bm25Hit]:
+    def search(self, query: str, size: int, *, tenant_id: str | None = None) -> list[Bm25Hit]:
         if not self.available:
             return []
 
@@ -145,15 +151,21 @@ class ElasticsearchStore:
         if not client.indices.exists(index=self.index_name):
             return []
 
+        must: list[dict[str, Any]] = [
+            {
+                "multi_match": {
+                    "query": query,
+                    "fields": ["content"],
+                }
+            }
+        ]
+        if tenant_id:
+            must.append({"term": {"tenant_id": tenant_id}})
+
         response = client.search(
             index=self.index_name,
             body={
-                "query": {
-                    "multi_match": {
-                        "query": query,
-                        "fields": ["content"],
-                    }
-                },
+                "query": {"bool": {"must": must}},
                 "size": size,
             },
         )

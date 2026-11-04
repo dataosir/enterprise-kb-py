@@ -155,3 +155,18 @@ JWT_SECRET = _env("JWT_SECRET", "changeme-jwt-secret")
 DEFAULT_TENANT = _env("DEFAULT_TENANT", "default")
 JWT_TTL_SECONDS = int(os.getenv("JWT_TTL_SECONDS", "86400"))
 AUDIT_DIR = DATA_DIR / "audit"
+
+# TEA 整合（见 docs/enterprise/TEA_INTEGRATION.md）
+TEA_ENABLED = _env("TEA_ENABLED", "false").lower() in {"1", "true", "yes"}
+TEA_HOME = _env("TEA_HOME")
+TEA_PYTHON = _env("TEA_PYTHON")
+TEA_CLI_TIMEOUT_SEC = int(os.getenv("TEA_CLI_TIMEOUT_SEC", "120"))
+TEA_KB_TENANT = _env("TEA_KB_TENANT", "tea")
+TEA_HYBRID_RAG = _env("TEA_HYBRID_RAG", "true").lower() in {"1", "true", "yes"}
+
+# 服务端文件夹导入 Markdown 允许的额外根目录（逗号分隔）
+DOCUMENT_IMPORT_ROOTS = [
+    p.strip()
+    for p in _env("DOCUMENT_IMPORT_ROOTS", "").split(",")
+    if p.strip()
+]

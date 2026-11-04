@@ -21,6 +21,7 @@ class DocumentRecord:
     chunk_count: int
     status: str
     created_at: datetime
+    tenant_id: str = "default"
 
     def to_api_dict(self) -> dict:
         return {

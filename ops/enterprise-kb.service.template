@@ -1,0 +1,19 @@
+[Unit]
+Description=Enterprise KB FastAPI (uvicorn)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=__KB_HOME__
+EnvironmentFile=__KB_HOME__/.env
+Environment=UVICORN_RELOAD=false
+Environment=PORT=8081
+ExecStart=__KB_HOME__/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8081
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:__KB_HOME__/logs/kb-app.log
+StandardError=append:__KB_HOME__/logs/kb-app.log
+
+[Install]
+WantedBy=default.target

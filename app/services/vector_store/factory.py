@@ -34,14 +34,30 @@ class FallbackVectorStore:
   def add_documents(self, chunks) -> None:
     self._inner.add_documents(chunks)
 
-  def similarity_search_with_score(self, query: str, k: int):
-    return self._inner.similarity_search_with_score(query, k=k)
+  def similarity_search_with_score(
+    self,
+    query: str,
+    k: int,
+    *,
+    tenant_id: str | None = None,
+  ):
+    return self._inner.similarity_search_with_score(query, k=k, tenant_id=tenant_id)
 
-  def max_marginal_relevance_search(self, query: str, k: int, fetch_k: int, lambda_mult: float):
-    return self._inner.max_marginal_relevance_search(query, k, fetch_k, lambda_mult)
+  def max_marginal_relevance_search(
+    self,
+    query: str,
+    k: int,
+    fetch_k: int,
+    lambda_mult: float,
+    *,
+    tenant_id: str | None = None,
+  ):
+    return self._inner.max_marginal_relevance_search(
+      query, k, fetch_k, lambda_mult, tenant_id=tenant_id
+    )
 
-  def delete_by_doc_id(self, doc_id: str) -> None:
-    self._inner.delete_by_doc_id(doc_id)
+  def delete_by_doc_id(self, doc_id: str, *, tenant_id: str | None = None) -> None:
+    self._inner.delete_by_doc_id(doc_id, tenant_id=tenant_id)
 
   def count(self) -> int:
     return self._inner.count()

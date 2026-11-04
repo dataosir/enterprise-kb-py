@@ -16,8 +16,10 @@ class LocalObjectStorage:
   def status(self) -> str:
     return "connected"
 
-  def put_upload(self, doc_id: str, filename: str, content: bytes) -> str:
-    saved_path = UPLOAD_DIR / f"{doc_id}_{filename}"
+  def put_upload(self, tenant_id: str, doc_id: str, filename: str, content: bytes) -> str:
+    tenant_dir = UPLOAD_DIR / tenant_id
+    tenant_dir.mkdir(parents=True, exist_ok=True)
+    saved_path = tenant_dir / f"{doc_id}_{filename}"
     saved_path.write_bytes(content)
     return str(saved_path)
 
@@ -26,9 +28,13 @@ class LocalObjectStorage:
 
   def delete(self, storage_ref: str) -> None:
     path = Path(storage_ref)
-    if path.exists() and path.parent == UPLOAD_DIR:
+    if self.is_managed_upload(storage_ref) and path.exists():
       path.unlink(missing_ok=True)
 
   def is_managed_upload(self, storage_ref: str) -> bool:
     path = Path(storage_ref)
-    return path.parent == UPLOAD_DIR
+    try:
+      path.resolve().relative_to(UPLOAD_DIR.resolve())
+      return True
+    except ValueError:
+      return False

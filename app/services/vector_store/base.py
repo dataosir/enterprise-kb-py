@@ -19,7 +19,13 @@ class VectorStore(Protocol):
 
   def add_documents(self, chunks: list[Document]) -> None: ...
 
-  def similarity_search_with_score(self, query: str, k: int) -> list[tuple[Document, float]]: ...
+  def similarity_search_with_score(
+    self,
+    query: str,
+    k: int,
+    *,
+    tenant_id: str | None = None,
+  ) -> list[tuple[Document, float]]: ...
 
   def max_marginal_relevance_search(
     self,
@@ -27,8 +33,10 @@ class VectorStore(Protocol):
     k: int,
     fetch_k: int,
     lambda_mult: float,
+    *,
+    tenant_id: str | None = None,
   ) -> list[Document]: ...
 
-  def delete_by_doc_id(self, doc_id: str) -> None: ...
+  def delete_by_doc_id(self, doc_id: str, *, tenant_id: str | None = None) -> None: ...
 
   def count(self) -> int: ...

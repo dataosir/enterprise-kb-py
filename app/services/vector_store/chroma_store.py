@@ -26,7 +26,22 @@ class ChromaVectorStore:
   def add_documents(self, chunks: list[Document]) -> None:
     self._store.add_documents(chunks)
 
-  def similarity_search_with_score(self, query: str, k: int) -> list[tuple[Document, float]]:
+  @staticmethod
+  def _tenant_filter(tenant_id: str | None) -> dict | None:
+    if not tenant_id:
+      return None
+    return {"tenant_id": tenant_id}
+
+  def similarity_search_with_score(
+    self,
+    query: str,
+    k: int,
+    *,
+    tenant_id: str | None = None,
+  ) -> list[tuple[Document, float]]:
+    filter_dict = self._tenant_filter(tenant_id)
+    if filter_dict:
+      return self._store.similarity_search_with_score(query, k=k, filter=filter_dict)
     return self._store.similarity_search_with_score(query, k=k)
 
   def max_marginal_relevance_search(
@@ -35,16 +50,20 @@ class ChromaVectorStore:
     k: int,
     fetch_k: int,
     lambda_mult: float,
+    *,
+    tenant_id: str | None = None,
   ) -> list[Document]:
-    return self._store.max_marginal_relevance_search(
-      query,
-      k=k,
-      fetch_k=fetch_k,
-      lambda_mult=lambda_mult,
-    )
+    filter_dict = self._tenant_filter(tenant_id)
+    kwargs: dict = {"k": k, "fetch_k": fetch_k, "lambda_mult": lambda_mult}
+    if filter_dict:
+      kwargs["filter"] = filter_dict
+    return self._store.max_marginal_relevance_search(query, **kwargs)
 
-  def delete_by_doc_id(self, doc_id: str) -> None:
-    self._store.delete(where={"doc_id": doc_id})
+  def delete_by_doc_id(self, doc_id: str, *, tenant_id: str | None = None) -> None:
+    if tenant_id:
+      self._store.delete(where={"$and": [{"doc_id": doc_id}, {"tenant_id": tenant_id}]})
+    else:
+      self._store.delete(where={"doc_id": doc_id})
 
   def count(self) -> int:
     return self._store._collection.count()

@@ -18,6 +18,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.config import (
     CHAT_MODEL,
     DEFAULT_SYSTEM_PROMPT,
+    DEFAULT_TENANT,
     EMBEDDING_MODEL,
     EMBEDDING_PROVIDER,
     LOCAL_EMBEDDING_MODEL,
@@ -155,8 +156,10 @@ class RagEngine:
                 logger.warning("Skip reindex, file missing: %s", record.file_path)
                 continue
 
-            self.vectorstore.delete_by_doc_id(record.id)
-            chunk_count = self._ingest_chunks(record.file_path, record.filename, record.id)
+            self.vectorstore.delete_by_doc_id(record.id, tenant_id=record.tenant_id)
+            chunk_count = self._ingest_chunks(
+                record.file_path, record.filename, record.id, record.tenant_id
+            )
             self.doc_store.update_chunk_count(record.id, chunk_count)
             total_chunks += chunk_count
             reindexed += 1
@@ -193,6 +196,8 @@ class RagEngine:
         *,
         file_size: int | None = None,
         persist_metadata: bool = True,
+        tenant_id: str = DEFAULT_TENANT,
+        extra_metadata: dict[str, str] | None = None,
     ) -> int:
         doc_id = doc_id or str(uuid4())
         storage_ref_str = str(storage_ref)
@@ -209,6 +214,9 @@ class RagEngine:
                 for doc in docs:
                     doc.metadata["doc_id"] = doc_id
                     doc.metadata["filename"] = filename
+                    doc.metadata["tenant_id"] = tenant_id
+                    if extra_metadata:
+                        doc.metadata.update(extra_metadata)
 
                 chunks = self.splitter.split_documents(docs)
             if not chunks:
@@ -222,13 +230,14 @@ class RagEngine:
                             chunk_count=0,
                             status="FAILED",
                             created_at=datetime.now(timezone.utc),
+                            tenant_id=tenant_id,
                         )
                     )
                 return 0
 
             self._assign_chunk_ids(chunks)
             self.vectorstore.add_documents(chunks)
-            self.es_store.delete_by_doc_id(doc_id)
+            self.es_store.delete_by_doc_id(doc_id, tenant_id=tenant_id)
             self.es_store.index_chunks(chunks)
 
             if persist_metadata:
@@ -241,6 +250,7 @@ class RagEngine:
                         chunk_count=len(chunks),
                         status="READY",
                         created_at=datetime.now(timezone.utc),
+                        tenant_id=tenant_id,
                     )
                 )
                 self.settings_store.mark_indexed()
@@ -259,6 +269,7 @@ class RagEngine:
                         chunk_count=0,
                         status="FAILED",
                         created_at=datetime.now(timezone.utc),
+                        tenant_id=tenant_id,
                     )
                 )
             raise
@@ -269,14 +280,18 @@ class RagEngine:
         if not record:
             raise ValueError(f"Document not found: {doc_id}")
 
+        tenant_id = record.tenant_id
+
         if not self._document_file_available(record.file_path):
             self.doc_store.update_status(doc_id, "FAILED", chunk_count=0)
             raise FileNotFoundError(f"File missing: {record.file_path}")
 
         self.doc_store.update_status(doc_id, "PROCESSING")
         try:
-            self.vectorstore.delete_by_doc_id(doc_id)
-            chunk_count = self._ingest_chunks(record.file_path, record.filename, doc_id)
+            self.vectorstore.delete_by_doc_id(doc_id, tenant_id=tenant_id)
+            chunk_count = self._ingest_chunks(
+                record.file_path, record.filename, doc_id, tenant_id
+            )
             if chunk_count == 0:
                 self.doc_store.update_status(doc_id, "FAILED", chunk_count=0)
                 return 0
@@ -289,14 +304,14 @@ class RagEngine:
             self.doc_store.update_status(doc_id, "FAILED", chunk_count=0)
             raise
 
-    def delete_document(self, doc_id: str) -> bool:
-        record = self.doc_store.get(doc_id)
+    def delete_document(self, doc_id: str, tenant_id: str) -> bool:
+        record = self.doc_store.get(doc_id, tenant_id)
         if not record:
             return False
 
-        self.vectorstore.delete_by_doc_id(doc_id)
-        self.es_store.delete_by_doc_id(doc_id)
-        self.doc_store.delete(doc_id)
+        self.vectorstore.delete_by_doc_id(doc_id, tenant_id=tenant_id)
+        self.es_store.delete_by_doc_id(doc_id, tenant_id=tenant_id)
+        self.doc_store.delete(doc_id, tenant_id)
 
         if self.object_storage.is_managed_upload(record.file_path):
             self.object_storage.delete(record.file_path)
@@ -304,7 +319,7 @@ class RagEngine:
         logger.info("Deleted document %s (%s)", doc_id, record.filename)
         return True
 
-    def retrieve_sources(self, question: str) -> list[RetrievedChunk]:
+    def retrieve_sources(self, question: str, tenant_id: str) -> list[RetrievedChunk]:
         settings = self.settings_store.get()
         fetch_k = max(settings.fetch_k, settings.top_k)
         results: list[tuple[Document, float]]
@@ -318,8 +333,10 @@ class RagEngine:
             logger.warning("混合检索已开启但 ES 不可用或索引为空，已回退为纯向量检索")
 
         if use_hybrid:
-            vector_results = self.vectorstore.similarity_search_with_score(question, k=fetch_k)
-            bm25_results = self.es_store.search(question, size=fetch_k)
+            vector_results = self.vectorstore.similarity_search_with_score(
+                question, k=fetch_k, tenant_id=tenant_id
+            )
+            bm25_results = self.es_store.search(question, size=fetch_k, tenant_id=tenant_id)
             results = fuse_hybrid_results(
                 vector_results,
                 bm25_results,
@@ -332,10 +349,13 @@ class RagEngine:
                 k=settings.top_k,
                 fetch_k=fetch_k,
                 lambda_mult=settings.mmr_lambda,
+                tenant_id=tenant_id,
             )
             results = [(doc, 0.0) for doc in docs]
         else:
-            results = self.vectorstore.similarity_search_with_score(question, k=fetch_k)
+            results = self.vectorstore.similarity_search_with_score(
+                question, k=fetch_k, tenant_id=tenant_id
+            )
 
         if settings.score_threshold is not None and not use_hybrid:
             results = [
@@ -362,14 +382,16 @@ class RagEngine:
             )
         return chunks
 
-    def chat(self, question: str, conversation_id: str) -> tuple[str, list[RetrievedChunk]]:
+    def chat(
+        self, question: str, conversation_id: str, tenant_id: str = DEFAULT_TENANT
+    ) -> tuple[str, list[RetrievedChunk]]:
         t0 = time.perf_counter()
-        sources = self.retrieve_sources(question)
+        sources = self.retrieve_sources(question, tenant_id)
         retrieval_seconds = time.perf_counter() - t0
 
         settings = self.settings_store.get()
         context = build_context(sources, settings.max_context_chars)
-        history = self._format_history(conversation_id)
+        history = self._format_history(conversation_id, tenant_id)
 
         t1 = time.perf_counter()
         chain = self._prompt | self.llm
@@ -379,7 +401,7 @@ class RagEngine:
         generation_seconds = time.perf_counter() - t1
 
         answer_text = str(answer)
-        self._append_memory(conversation_id, question, answer_text)
+        self._append_memory(conversation_id, question, answer_text, tenant_id)
         record_chat_metrics(
             retrieval_seconds=retrieval_seconds,
             generation_seconds=generation_seconds,
@@ -390,14 +412,16 @@ class RagEngine:
         )
         return answer_text, sources
 
-    def stream_chat(self, question: str, conversation_id: str) -> Iterator[str]:
+    def stream_chat(
+        self, question: str, conversation_id: str, tenant_id: str = DEFAULT_TENANT
+    ) -> Iterator[str]:
         t0 = time.perf_counter()
-        sources = self.retrieve_sources(question)
+        sources = self.retrieve_sources(question, tenant_id)
         retrieval_seconds = time.perf_counter() - t0
 
         settings = self.settings_store.get()
         context = build_context(sources, settings.max_context_chars)
-        history = self._format_history(conversation_id)
+        history = self._format_history(conversation_id, tenant_id)
 
         t1 = time.perf_counter()
         chain = self._prompt | self.llm
@@ -411,7 +435,7 @@ class RagEngine:
                 yield text
         generation_seconds = time.perf_counter() - t1
 
-        self._append_memory(conversation_id, question, full_answer)
+        self._append_memory(conversation_id, question, full_answer, tenant_id)
         record_chat_metrics(
             retrieval_seconds=retrieval_seconds,
             generation_seconds=generation_seconds,
@@ -429,13 +453,16 @@ class RagEngine:
             return True
         return Path(storage_ref).exists()
 
-    def _ingest_chunks(self, storage_ref: str, filename: str, doc_id: str) -> int:
-        self.es_store.delete_by_doc_id(doc_id)
+    def _ingest_chunks(
+        self, storage_ref: str, filename: str, doc_id: str, tenant_id: str
+    ) -> int:
+        self.es_store.delete_by_doc_id(doc_id, tenant_id=tenant_id)
         with open_document_path(storage_ref) as file_path:
             docs = self._load_documents(file_path, filename)
             for doc in docs:
                 doc.metadata["doc_id"] = doc_id
                 doc.metadata["filename"] = filename
+                doc.metadata["tenant_id"] = tenant_id
 
             chunks = self.splitter.split_documents(docs)
             if not chunks:
@@ -495,17 +522,19 @@ class RagEngine:
             doc.metadata["source"] = filename
         return docs
 
-    def _format_history(self, conversation_id: str) -> str:
+    def _format_history(self, conversation_id: str, tenant_id: str = DEFAULT_TENANT) -> str:
         settings = self.settings_store.get()
-        turns = self.conversation_store.get_turns(conversation_id)
+        turns = self.conversation_store.get_turns(conversation_id, tenant_id)
         if not turns or settings.history_turns <= 0:
             return "（无）"
         return "\n".join(
             f"用户: {q}\n助手: {a}" for q, a in turns[-settings.history_turns :]
         )
 
-    def _append_memory(self, conversation_id: str, question: str, answer: str) -> None:
-        self.conversation_store.append_turn(conversation_id, question, answer)
+    def _append_memory(
+        self, conversation_id: str, question: str, answer: str, tenant_id: str = DEFAULT_TENANT
+    ) -> None:
+        self.conversation_store.append_turn(conversation_id, question, answer, tenant_id)
 
     @staticmethod
     def _truncate(text: str, max_len: int) -> str:

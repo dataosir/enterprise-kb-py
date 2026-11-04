@@ -14,7 +14,7 @@ class ObjectStorage(Protocol):
     """connected | unavailable | fallback"""
     ...
 
-  def put_upload(self, doc_id: str, filename: str, content: bytes) -> str:
+  def put_upload(self, tenant_id: str, doc_id: str, filename: str, content: bytes) -> str:
     """保存上传文件，返回存储引用（本地路径或 s3:// URI）。"""
     ...
 

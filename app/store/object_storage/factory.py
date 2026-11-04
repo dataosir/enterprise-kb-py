@@ -32,8 +32,8 @@ class FallbackObjectStorage:
   def fallback_reason(self) -> str:
     return self._reason
 
-  def put_upload(self, doc_id: str, filename: str, content: bytes) -> str:
-    return self._inner.put_upload(doc_id, filename, content)
+  def put_upload(self, tenant_id: str, doc_id: str, filename: str, content: bytes) -> str:
+    return self._inner.put_upload(tenant_id, doc_id, filename, content)
 
   def resolve_local_path(self, storage_ref: str):
     return self._inner.resolve_local_path(storage_ref)
