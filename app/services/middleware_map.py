@@ -463,7 +463,7 @@ def build_query_flow(health: dict[str, Any] | None = None) -> dict[str, Any]:
             branch="vector" if not use_mmr else None,
             code_ref="vectorstore.similarity_search_with_score(question, k=fetch_k)",
             latency_hint="~10–20ms",
-            output="候选 chunk 列表 + 距离分数",
+            output="候选 chunk 列表 + 距离分数（内部归一化为相关性）",
         ),
         _flow_step(
             "mmr_search",
@@ -507,13 +507,16 @@ def build_query_flow(health: dict[str, Any] | None = None) -> dict[str, Any]:
         _flow_step(
             "score_threshold",
             8,
-            "相似度阈值过滤",
-            description=f"丢弃距离分数 > {score_threshold} 的低相关 chunk（仅纯向量路径）。",
+            "相关性下限过滤",
+            description=(
+                f"丢弃归一化相关性 < {score_threshold if has_threshold else '默认下限'} 的 chunk，"
+                "再应用来源/状态/时间权重。MMR 无相似度分数，不做熔断。"
+            ),
             middleware_ids=[vector_mw],
             phase="retrieval",
             optional=True,
             branch="threshold",
-            code_ref="filter score <= score_threshold",
+            code_ref="filter relevance >= score_threshold",
             output="过滤后候选",
         ),
         _flow_step(

@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any, Iterator
 from uuid import uuid4
 
-from langchain_community.document_loaders import Docx2txtLoader, PyPDFLoader, TextLoader
 from langchain_core.documents import Document
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_huggingface import HuggingFaceEmbeddings
@@ -24,8 +23,17 @@ from app.config import (
     LOCAL_EMBEDDING_MODEL,
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
+    RAG_RELEVANCE_FLOOR,
 )
 from app.services.embedding_model import resolve_local_embedding_model
+from app.services.multimodal.extractor import extract_evidence
+from app.services.retrieval.scoring import (
+    apply_ranking,
+    distance_to_relevance,
+    rank_to_relevance,
+    rerank_to_relevance,
+    rrf_to_relevance,
+)
 from app.services.vector_store.factory import create_vector_store
 from app.store.object_storage.factory import get_object_storage
 from app.store.object_storage.paths import open_document_path
@@ -158,7 +166,11 @@ class RagEngine:
 
             self.vectorstore.delete_by_doc_id(record.id, tenant_id=record.tenant_id)
             chunk_count = self._ingest_chunks(
-                record.file_path, record.filename, record.id, record.tenant_id
+                record.file_path,
+                record.filename,
+                record.id,
+                record.tenant_id,
+                created_at=record.created_at,
             )
             self.doc_store.update_chunk_count(record.id, chunk_count)
             total_chunks += chunk_count
@@ -208,16 +220,19 @@ class RagEngine:
         else:
             size = Path(storage_ref_str).stat().st_size
 
+        created_at = datetime.now(timezone.utc)
         try:
+            self.object_storage.delete_doc_assets(tenant_id, doc_id)
             with open_document_path(storage_ref_str) as local_path:
-                docs = self._load_documents(local_path, filename)
-                for doc in docs:
-                    doc.metadata["doc_id"] = doc_id
-                    doc.metadata["filename"] = filename
-                    doc.metadata["tenant_id"] = tenant_id
-                    if extra_metadata:
-                        doc.metadata.update(extra_metadata)
-
+                evidences = extract_evidence(local_path, filename)
+                docs = self._evidence_to_documents(
+                    evidences,
+                    doc_id=doc_id,
+                    filename=filename,
+                    tenant_id=tenant_id,
+                    created_at=created_at,
+                    extra_metadata=extra_metadata,
+                )
                 chunks = self.splitter.split_documents(docs)
             if not chunks:
                 if persist_metadata:
@@ -229,7 +244,7 @@ class RagEngine:
                             file_size=size,
                             chunk_count=0,
                             status="FAILED",
-                            created_at=datetime.now(timezone.utc),
+                            created_at=created_at,
                             tenant_id=tenant_id,
                         )
                     )
@@ -249,7 +264,7 @@ class RagEngine:
                         file_size=size,
                         chunk_count=len(chunks),
                         status="READY",
-                        created_at=datetime.now(timezone.utc),
+                        created_at=created_at,
                         tenant_id=tenant_id,
                     )
                 )
@@ -259,6 +274,7 @@ class RagEngine:
             return len(chunks)
         except Exception:
             logger.exception("Failed to ingest %s", filename)
+            self.object_storage.delete_doc_assets(tenant_id, doc_id)
             if persist_metadata:
                 self.doc_store.add(
                     DocumentRecord(
@@ -268,7 +284,7 @@ class RagEngine:
                         file_size=size,
                         chunk_count=0,
                         status="FAILED",
-                        created_at=datetime.now(timezone.utc),
+                        created_at=created_at,
                         tenant_id=tenant_id,
                     )
                 )
@@ -290,7 +306,11 @@ class RagEngine:
         try:
             self.vectorstore.delete_by_doc_id(doc_id, tenant_id=tenant_id)
             chunk_count = self._ingest_chunks(
-                record.file_path, record.filename, doc_id, tenant_id
+                record.file_path,
+                record.filename,
+                doc_id,
+                tenant_id,
+                created_at=record.created_at,
             )
             if chunk_count == 0:
                 self.doc_store.update_status(doc_id, "FAILED", chunk_count=0)
@@ -311,6 +331,7 @@ class RagEngine:
 
         self.vectorstore.delete_by_doc_id(doc_id, tenant_id=tenant_id)
         self.es_store.delete_by_doc_id(doc_id, tenant_id=tenant_id)
+        self.object_storage.delete_doc_assets(tenant_id, doc_id)
         self.doc_store.delete(doc_id, tenant_id)
 
         if self.object_storage.is_managed_upload(record.file_path):
@@ -322,6 +343,7 @@ class RagEngine:
     def retrieve_sources(self, question: str, tenant_id: str) -> list[RetrievedChunk]:
         settings = self.settings_store.get()
         fetch_k = max(settings.fetch_k, settings.top_k)
+        fusion_mode = "vector"
         results: list[tuple[Document, float]]
 
         use_hybrid = (
@@ -333,17 +355,23 @@ class RagEngine:
             logger.warning("混合检索已开启但 ES 不可用或索引为空，已回退为纯向量检索")
 
         if use_hybrid:
+            fusion_mode = "hybrid"
             vector_results = self.vectorstore.similarity_search_with_score(
                 question, k=fetch_k, tenant_id=tenant_id
             )
             bm25_results = self.es_store.search(question, size=fetch_k, tenant_id=tenant_id)
-            results = fuse_hybrid_results(
+            fused = fuse_hybrid_results(
                 vector_results,
                 bm25_results,
                 alpha=settings.hybrid_alpha,
                 rrf_k=settings.rrf_k,
             )
+            results = [
+                (doc, rrf_to_relevance(score, rrf_k=settings.rrf_k))
+                for doc, score in fused
+            ]
         elif settings.use_mmr:
+            fusion_mode = "mmr"
             docs = self.vectorstore.max_marginal_relevance_search(
                 question,
                 k=settings.top_k,
@@ -351,36 +379,84 @@ class RagEngine:
                 lambda_mult=settings.mmr_lambda,
                 tenant_id=tenant_id,
             )
-            results = [(doc, 0.0) for doc in docs]
+            results = [(doc, rank_to_relevance(rank)) for rank, doc in enumerate(docs)]
         else:
-            results = self.vectorstore.similarity_search_with_score(
+            raw_results = self.vectorstore.similarity_search_with_score(
                 question, k=fetch_k, tenant_id=tenant_id
             )
-
-        if settings.score_threshold is not None and not use_hybrid:
             results = [
-                (doc, score)
-                for doc, score in results
-                if float(score) <= settings.score_threshold
+                (doc, distance_to_relevance(score)) for doc, score in raw_results
             ]
 
         if settings.use_rerank and results:
-            results = self._reranker.rerank(question, results, settings.top_k)
+            fusion_mode = f"{fusion_mode}+rerank"
+            reranked = self._reranker.rerank(question, results, settings.top_k)
+            results = [(doc, rerank_to_relevance(score)) for doc, score in reranked]
         else:
             results = results[: settings.top_k]
 
+        threshold = (
+            settings.score_threshold
+            if settings.score_threshold is not None
+            else RAG_RELEVANCE_FLOOR
+        )
+        status_cache: dict[str, str | None] = {}
         chunks: list[RetrievedChunk] = []
-        for doc, score in results:
+        for doc, relevance in results:
+            metadata = dict(doc.metadata)
+            doc_id = str(metadata.get("doc_id", ""))
+            doc_status = self._document_status(doc_id, tenant_id, status_cache)
+            # MMR 只有排名没有语义分数，排名代理不应触发相关性熔断。
+            floor = 0.0 if fusion_mode == "mmr" else threshold
+            ranking = apply_ranking(
+                metadata,
+                relevance,
+                question=question,
+                doc_status=doc_status,
+                created_at=metadata.get("created_at"),
+                floor=floor,
+            )
+            if ranking is None:
+                continue
             content = doc.page_content
+            breakdown = dict(ranking.breakdown)
+            breakdown["fusion"] = fusion_mode
+            breakdown["modality"] = str(metadata.get("modality", "text"))
+            if metadata.get("page") is not None:
+                breakdown["page"] = metadata.get("page")
             chunks.append(
                 RetrievedChunk(
-                    filename=str(doc.metadata.get("filename", "unknown")),
+                    filename=str(metadata.get("filename", "unknown")),
                     content=content,
                     snippet=self._truncate(content, settings.snippet_length),
-                    score=float(score),
+                    score=ranking.final_score,
+                    relevance=ranking.relevance,
+                    doc_id=doc_id,
+                    modality=str(metadata.get("modality", "text")),
+                    page=_to_int(metadata.get("page")),
+                    bbox=_to_str(metadata.get("bbox")),
+                    asset_url=_to_str(metadata.get("asset_url")),
+                    score_breakdown=breakdown,
+                    metadata=metadata,
                 )
             )
         return chunks
+
+    def _document_status(
+        self,
+        doc_id: str,
+        tenant_id: str,
+        cache: dict[str, str | None],
+    ) -> str | None:
+        if not doc_id:
+            return None
+        if doc_id not in cache:
+            try:
+                record = self.doc_store.get(doc_id, tenant_id)
+                cache[doc_id] = record.status if record else None
+            except Exception:  # noqa: BLE001 — 元数据查询失败不应阻断检索
+                cache[doc_id] = None
+        return cache[doc_id]
 
     def chat(
         self, question: str, conversation_id: str, tenant_id: str = DEFAULT_TENANT
@@ -454,24 +530,89 @@ class RagEngine:
         return Path(storage_ref).exists()
 
     def _ingest_chunks(
-        self, storage_ref: str, filename: str, doc_id: str, tenant_id: str
+        self,
+        storage_ref: str,
+        filename: str,
+        doc_id: str,
+        tenant_id: str,
+        *,
+        created_at: datetime | None = None,
+        extra_metadata: dict[str, str] | None = None,
     ) -> int:
         self.es_store.delete_by_doc_id(doc_id, tenant_id=tenant_id)
-        with open_document_path(storage_ref) as file_path:
-            docs = self._load_documents(file_path, filename)
-            for doc in docs:
-                doc.metadata["doc_id"] = doc_id
-                doc.metadata["filename"] = filename
-                doc.metadata["tenant_id"] = tenant_id
+        self.object_storage.delete_doc_assets(tenant_id, doc_id)
+        try:
+            with open_document_path(storage_ref) as file_path:
+                evidences = extract_evidence(file_path, filename)
+                docs = self._evidence_to_documents(
+                    evidences,
+                    doc_id=doc_id,
+                    filename=filename,
+                    tenant_id=tenant_id,
+                    created_at=created_at,
+                    extra_metadata=extra_metadata,
+                )
+                chunks = self.splitter.split_documents(docs)
+                if not chunks:
+                    return 0
 
-            chunks = self.splitter.split_documents(docs)
-            if not chunks:
-                return 0
+                self._assign_chunk_ids(chunks)
+                self.vectorstore.add_documents(chunks)
+                self.es_store.index_chunks(chunks)
+                return len(chunks)
+        except Exception:
+            self.object_storage.delete_doc_assets(tenant_id, doc_id)
+            raise
 
-            self._assign_chunk_ids(chunks)
-            self.vectorstore.add_documents(chunks)
-            self.es_store.index_chunks(chunks)
-            return len(chunks)
+    def _evidence_to_documents(
+        self,
+        evidences,
+        *,
+        doc_id: str,
+        filename: str,
+        tenant_id: str,
+        created_at: datetime | None,
+        extra_metadata: dict[str, str] | None = None,
+    ) -> list[Document]:
+        docs: list[Document] = []
+        created_at_text = created_at.isoformat() if created_at else ""
+        for evidence in evidences:
+            text = str(evidence.text or "").strip()
+            if not text:
+                continue
+            metadata: dict[str, Any] = {
+                "doc_id": doc_id,
+                "filename": filename,
+                "tenant_id": tenant_id,
+                "created_at": created_at_text,
+                "doc_status": "READY",
+                "modality": "text",
+                **dict(evidence.metadata),
+            }
+            if extra_metadata:
+                metadata.update(extra_metadata)
+            if evidence.asset_id:
+                if evidence.asset_bytes is not None:
+                    self.object_storage.put_asset(
+                        tenant_id,
+                        doc_id,
+                        evidence.asset_id,
+                        evidence.asset_bytes,
+                        evidence.asset_suffix,
+                    )
+                metadata["asset_id"] = evidence.asset_id
+                if evidence.asset_id == "original":
+                    metadata["asset_url"] = f"/api/documents/{doc_id}/assets/original"
+                else:
+                    metadata["asset_url"] = (
+                        f"/api/documents/{doc_id}/assets/"
+                        f"{evidence.asset_id}{evidence.asset_suffix}"
+                    )
+            metadata = {
+                key: value for key, value in metadata.items() if value is not None
+            }
+            docs.append(Document(page_content=text, metadata=metadata))
+        return docs
 
     @staticmethod
     def _assign_chunk_ids(chunks: list[Document]) -> None:
@@ -506,22 +647,6 @@ class RagEngine:
             ]
         )
 
-    def _load_documents(self, file_path: Path, filename: str) -> list[Document]:
-        suffix = file_path.suffix.lower()
-        if suffix == ".pdf":
-            loader = PyPDFLoader(str(file_path))
-        elif suffix in {".md", ".markdown"}:
-            loader = TextLoader(str(file_path), encoding="utf-8")
-        elif suffix in {".doc", ".docx"}:
-            loader = Docx2txtLoader(str(file_path))
-        else:
-            loader = TextLoader(str(file_path), encoding="utf-8")
-
-        docs = loader.load()
-        for doc in docs:
-            doc.metadata["source"] = filename
-        return docs
-
     def _format_history(self, conversation_id: str, tenant_id: str = DEFAULT_TENANT) -> str:
         settings = self.settings_store.get()
         turns = self.conversation_store.get_turns(conversation_id, tenant_id)
@@ -541,6 +666,22 @@ class RagEngine:
         if len(text) <= max_len:
             return text
         return text[:max_len] + "..."
+
+
+def _to_int(value: Any) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _to_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
 _rag_engine: RagEngine | None = None

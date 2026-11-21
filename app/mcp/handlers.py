@@ -17,6 +17,13 @@ def chunk_to_dict(source: RetrievedChunk) -> dict:
         "filename": source.filename,
         "snippet": source.snippet,
         "score": source.score,
+        "relevance": source.relevance,
+        "docId": source.doc_id,
+        "modality": source.modality,
+        "page": source.page,
+        "bbox": source.bbox,
+        "assetUrl": source.asset_url,
+        "scoreBreakdown": source.score_breakdown,
     }
 
 

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 
 @dataclass
@@ -9,7 +10,15 @@ class RetrievedChunk:
     filename: str
     content: str
     snippet: str
-    score: float
+    score: float = 0.0
+    relevance: float | None = None
+    doc_id: str = ""
+    modality: str = "text"
+    page: int | None = None
+    bbox: str | None = None
+    asset_url: str | None = None
+    score_breakdown: dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass

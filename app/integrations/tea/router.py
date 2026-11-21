@@ -60,12 +60,18 @@ _TEA_SOFT_HINT = re.compile(
 def _rag_confidence_low(sources: list) -> bool:
     if not sources:
         return True
-    best = min(float(getattr(s, "score", 999.0)) for s in sources)
-    from app.config import SCORE_THRESHOLD
 
-    if SCORE_THRESHOLD is not None:
-        return best > SCORE_THRESHOLD
-    return best > 1.25
+    def confidence(source) -> float:
+        relevance = getattr(source, "relevance", None)
+        if relevance is not None:
+            return float(relevance)
+        return float(getattr(source, "score", 0.0) or 0.0)
+
+    best = max(confidence(source) for source in sources)
+    from app.config import RAG_RELEVANCE_FLOOR, SCORE_THRESHOLD
+
+    threshold = SCORE_THRESHOLD if SCORE_THRESHOLD is not None else RAG_RELEVANCE_FLOOR
+    return best < threshold
 
 
 def route_tea_hybrid(question: str, rag_sources: list) -> TeaToolMatch | None:

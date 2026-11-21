@@ -7,8 +7,9 @@ from app.services.folder_ingest import filter_tea_report_files
 
 
 class _Chunk:
-    def __init__(self, score: float) -> None:
+    def __init__(self, score: float, relevance: float | None = None) -> None:
         self.score = score
+        self.relevance = relevance
 
 
 def test_filter_tea_report_files_keeps_latest_per_day(tmp_path):
@@ -38,6 +39,13 @@ def test_route_tea_hybrid_soft_match_when_rag_weak(monkeypatch):
 
 def test_route_tea_hybrid_skips_when_rag_strong(monkeypatch):
     monkeypatch.setattr("app.config.TEA_HYBRID_RAG", True)
-    strong = [_Chunk(0.2)]
+    strong = [_Chunk(0.8)]
+    match = route_tea_hybrid("TEA 系统今天整体纪律环境怎样", strong)
+    assert match is None
+
+
+def test_route_tea_hybrid_uses_relevance_not_final_score(monkeypatch):
+    monkeypatch.setattr("app.config.TEA_HYBRID_RAG", True)
+    strong = [_Chunk(score=0.2, relevance=0.8)]
     match = route_tea_hybrid("TEA 系统今天整体纪律环境怎样", strong)
     assert match is None

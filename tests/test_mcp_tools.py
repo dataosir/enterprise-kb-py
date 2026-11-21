@@ -28,7 +28,11 @@ def _sample_chunk(**kwargs) -> RetrievedChunk:
 
 def test_chunk_to_dict() -> None:
     d = chunk_to_dict(_sample_chunk())
-    assert d == {"filename": "a.md", "snippet": "hi", "score": 0.9}
+    assert d["filename"] == "a.md"
+    assert d["snippet"] == "hi"
+    assert d["score"] == 0.9
+    assert d["modality"] == "text"
+    assert "scoreBreakdown" in d
 
 
 def test_kb_health_payload_shape() -> None:

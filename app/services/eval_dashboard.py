@@ -401,7 +401,7 @@ def build_influence_graph() -> dict[str, Any]:
             {"from": "use_rerank", "to": "l2_mrr", "effect": "精排提升排名"},
             {"from": "use_rerank", "to": "l2_retrieval_ms", "effect": "显著增加延迟"},
             {"from": "use_mmr", "to": "l2_hitk", "effect": "去重可能牺牲召回"},
-            {"from": "score_threshold", "to": "l2_hitk", "effect": "过高导致空检索"},
+            {"from": "score_threshold", "to": "l2_hitk", "effect": "下限过高导致空检索"},
             {"from": "l2_hitk", "to": "l3_faith", "effect": "检索差则易幻觉"},
             {"from": "l2_hit1", "to": "l3_relevancy", "effect": "Top1 错则答非所问"},
             {"from": "temperature", "to": "l3_faith", "effect": "高温增加幻觉"},

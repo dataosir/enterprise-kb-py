@@ -1,12 +1,14 @@
 import asyncio
 import contextlib
 import logging
+import mimetypes
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
-from fastapi.responses import PlainTextResponse, StreamingResponse
+from fastapi.responses import PlainTextResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
@@ -338,6 +340,65 @@ def delete_document(
         raise HTTPException(status_code=404, detail="Document not found")
     _audit_from_request(request, "document.delete", doc_id)
     return {"message": "文档已删除"}
+
+
+_ASSET_NAME_RE = re.compile(
+    r"^(?P<asset_id>[A-Za-z0-9_-]{1,64})(?P<suffix>\.[A-Za-z0-9]{1,8})?$"
+)
+_UNSAFE_INLINE_TYPES = {
+    "image/svg+xml",
+    "text/html",
+    "application/xhtml+xml",
+    "text/xml",
+    "application/xml",
+}
+
+
+def _asset_media_type(filename: str) -> str:
+    guessed = mimetypes.guess_type(filename)[0] or "application/octet-stream"
+    return "application/octet-stream" if guessed in _UNSAFE_INLINE_TYPES else guessed
+
+
+@app.get("/api/documents/{doc_id}/assets/{asset_name}")
+def get_document_asset(
+    doc_id: str,
+    asset_name: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> Response:
+    record = get_document_store().get(doc_id, tenant.tenant_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    storage = get_object_storage()
+    if asset_name == "original":
+        try:
+            data = storage.read_bytes(record.file_path)
+        except Exception as exc:  # noqa: BLE001 — 统一为 404，避免泄露存储细节
+            logger.warning("读取原始文档失败 %s: %s", doc_id, exc)
+            raise HTTPException(status_code=404, detail="Asset not found") from exc
+        media_type = _asset_media_type(record.filename)
+    else:
+        match = _ASSET_NAME_RE.fullmatch(asset_name)
+        if not match or not match.group("suffix"):
+            raise HTTPException(status_code=404, detail="Asset not found")
+        asset_id = match.group("asset_id")
+        suffix = match.group("suffix")
+        try:
+            data = storage.get_asset_bytes(
+                tenant.tenant_id, doc_id, asset_id, suffix
+            )
+        except (FileNotFoundError, ValueError):
+            raise HTTPException(status_code=404, detail="Asset not found") from None
+        media_type = _asset_media_type(f"asset{suffix}")
+
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Cache-Control": "private, max-age=3600",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @app.post("/api/chat", response_model=ChatResponse)
@@ -778,6 +839,13 @@ def _source_to_dict(source: RetrievedChunk) -> dict:
         "filename": source.filename,
         "snippet": source.snippet,
         "score": source.score,
+        "relevance": source.relevance,
+        "docId": source.doc_id,
+        "modality": source.modality,
+        "page": source.page,
+        "bbox": source.bbox,
+        "assetUrl": source.asset_url,
+        "scoreBreakdown": source.score_breakdown,
     }
 
 

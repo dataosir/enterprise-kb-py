@@ -179,8 +179,8 @@ class RagSettingsStore:
             raise ValueError("max_context_chars 需在 500~32000 之间")
         if settings.snippet_length < 50 or settings.snippet_length > 1000:
             raise ValueError("snippet_length 需在 50~1000 之间")
-        if settings.score_threshold is not None and settings.score_threshold <= 0:
-            raise ValueError("score_threshold 需大于 0，或留空表示不过滤")
+        if settings.score_threshold is not None and not 0.0 <= settings.score_threshold <= 1.0:
+            raise ValueError("score_threshold 需在 0~1 之间（越大越相关），或留空表示用默认下限")
 
     def _load(self) -> RagSettings:
         if self.settings_path.exists():
