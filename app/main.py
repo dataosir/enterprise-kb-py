@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, Uploa
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.config import AUTH_ENABLED, ASYNC_INGEST, ASYNC_INGEST_THRESHOLD_MB, BASE_DIR, MAX_UPLOAD_SIZE_MB, TEA_ENABLED, TEA_KB_TENANT
+from app.config import AUTH_ENABLED, ASYNC_INGEST, ASYNC_INGEST_THRESHOLD_MB, BASE_DIR, DEFAULT_TENANT, MAX_UPLOAD_SIZE_MB, TEA_ENABLED, TEA_KB_TENANT
 from app.models import (
     ChatRequest,
     ChatResponse,
@@ -47,7 +47,7 @@ from app.services.health_check import build_health_response
 from app.services.middleware_map import build_middleware_map
 from app.observability.metrics import METRICS, record_citation_click, record_feedback
 from app.middleware.auth import AuthMiddleware
-from app.deps import TenantContext, get_tenant_context, require_roles
+from app.deps import ADMIN_ROLES, EDITOR_ROLES, TenantContext, get_tenant_context, require_roles
 from app.services.arq_pool import close_arq_pool, enqueue_ingest_job
 from app.services.chat_orchestrator import get_chat_orchestrator
 from app.services.chat_capabilities import invoke_capability, list_capabilities
@@ -133,7 +133,10 @@ def ui_config() -> UiConfigResponse:
 
 
 @app.get("/api/integrations/tea/health")
-def tea_integration_health() -> dict:
+def tea_integration_health(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> dict:
+    require_roles(tenant, EDITOR_ROLES)
     return tea_health_probe()
 
 
@@ -143,7 +146,7 @@ def tea_reports_ingest(
     tenant: TenantContext = Depends(get_tenant_context),
     include_docs: bool = False,
 ) -> ImportFolderResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     if TEA_ENABLED and tenant.tenant_id != TEA_KB_TENANT:
         raise HTTPException(status_code=403, detail=f"TEA 入库仅允许租户 {TEA_KB_TENANT}")
     try:
@@ -168,7 +171,7 @@ def tea_eval_endpoint(
     request: Request,
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> TeaToolResponse:
-    require_roles(tenant, {"admin"})
+    require_roles(tenant, ADMIN_ROLES)
     if not TEA_ENABLED:
         raise HTTPException(status_code=400, detail="TEA 未启用")
     if tenant.tenant_id != TEA_KB_TENANT:
@@ -208,7 +211,12 @@ def get_rag_settings() -> dict:
 
 
 @app.put("/api/settings/rag")
-def update_rag_settings(req: RagSettingsUpdate, request: Request) -> dict:
+def update_rag_settings(
+    req: RagSettingsUpdate,
+    request: Request,
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> dict:
+    require_roles(tenant, ADMIN_ROLES)
     payload = req.model_dump(exclude_unset=True)
     if not payload:
         raise HTTPException(status_code=400, detail="至少提供一个参数")
@@ -239,13 +247,19 @@ def update_rag_settings(req: RagSettingsUpdate, request: Request) -> dict:
 
 
 @app.post("/api/settings/rag/reindex", response_model=ReindexResult)
-def reindex_documents() -> ReindexResult:
+def reindex_documents(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> ReindexResult:
+    require_roles(tenant, ADMIN_ROLES)
     result = get_rag_engine().reindex_all()
     return ReindexResult(**result)
 
 
 @app.post("/api/settings/rag/sync-es", response_model=EsSyncResult)
-def sync_es_index() -> EsSyncResult:
+def sync_es_index(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> EsSyncResult:
+    require_roles(tenant, ADMIN_ROLES)
     try:
         result = get_rag_engine().sync_es_index()
     except ValueError as exc:
@@ -259,17 +273,26 @@ def health(tenant: TenantContext = Depends(get_tenant_context)) -> HealthRespons
 
 
 @app.get("/metrics")
-def metrics() -> PlainTextResponse:
+def metrics(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> PlainTextResponse:
+    require_roles(tenant, ADMIN_ROLES)
     return PlainTextResponse(METRICS.render(), media_type="text/plain; version=0.0.4; charset=utf-8")
 
 
 @app.get("/api/eval/dashboard")
-def eval_dashboard() -> dict:
+def eval_dashboard(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> dict:
+    require_roles(tenant, ADMIN_ROLES)
     return build_eval_dashboard()
 
 
 @app.get("/api/middleware/map")
-def middleware_map() -> dict:
+def middleware_map(
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> dict:
+    require_roles(tenant, ADMIN_ROLES)
     engine = get_rag_engine()
     health_data = build_health_response().model_dump(by_alias=True)
     health_data["rag_settings"] = engine.settings_store.get().to_api_dict()
@@ -309,6 +332,7 @@ def delete_document(
     request: Request,
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> dict[str, str]:
+    require_roles(tenant, EDITOR_ROLES)
     if not get_rag_engine().delete_document(doc_id, tenant.tenant_id):
         raise HTTPException(status_code=404, detail="Document not found")
     _audit_from_request(request, "document.delete", doc_id)
@@ -464,11 +488,17 @@ def clear_conversation(
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobStatusResponse)
-def get_job_status(job_id: str) -> JobStatusResponse:
+def get_job_status(
+    job_id: str,
+    tenant: TenantContext = Depends(get_tenant_context),
+) -> JobStatusResponse:
     if redis_status() != "connected":
         raise HTTPException(status_code=503, detail="Redis 未配置或不可用")
     job = get_job_store().get(job_id)
     if not job:
+        raise HTTPException(status_code=404, detail="Job not found")
+    job_tenant = str(job.get("tenant_id") or DEFAULT_TENANT)
+    if job_tenant != tenant.tenant_id:
         raise HTTPException(status_code=404, detail="Job not found")
     data = get_job_store().to_api_dict(job)
     return JobStatusResponse(**data)
@@ -482,6 +512,7 @@ async def upload_document(
 ) -> IngestResult:
     from datetime import datetime, timezone
 
+    require_roles(tenant, EDITOR_ROLES)
     storage = get_object_storage()
 
     if not file.filename:
@@ -520,7 +551,7 @@ async def upload_document(
         )
         try:
             job_store = get_job_store()
-            job_id = job_store.create(doc_id, filename)
+            job_id = job_store.create(doc_id, filename, tenant.tenant_id)
             enqueued = await enqueue_ingest_job(doc_id, job_id)
             if not enqueued:
                 raise RuntimeError("任务入队失败")
@@ -594,7 +625,7 @@ def browse_import_folder_api(
     path: str | None = Query(default=None, description="当前目录；空则列出允许导入的根目录"),
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> ImportBrowseResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     from app.services.folder_ingest import browse_import_folder
 
     try:
@@ -608,7 +639,7 @@ def browse_import_folder_api(
 def list_import_roots_api(
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> ImportRootsResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     from app.services.folder_ingest import list_import_roots_meta
 
     return ImportRootsResponse(roots=list_import_roots_meta())
@@ -620,7 +651,7 @@ def add_import_root_api(
     request: Request,
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> ImportRootsResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     from app.services.folder_ingest import add_custom_import_root, list_import_roots_meta
 
     try:
@@ -642,7 +673,7 @@ def import_folder(
     request: Request,
     tenant: TenantContext = Depends(get_tenant_context),
 ) -> ImportFolderResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     try:
         summary = ingest_markdown_folder(
             req.folder_path,
@@ -667,7 +698,7 @@ async def import_md_batch(
     tenant: TenantContext = Depends(get_tenant_context),
     files: list[UploadFile] = File(...),
 ) -> ImportFolderResponse:
-    require_roles(tenant, {"admin", "editor"})
+    require_roles(tenant, EDITOR_ROLES)
     from tempfile import TemporaryDirectory
 
     storage = get_object_storage()
@@ -685,8 +716,8 @@ async def import_md_batch(
             if Path(name).suffix.lower() not in {".md", ".markdown"}:
                 skipped += 1
                 continue
-            content = await upload.read()
             dest = tmp_path / name
+            content = await upload.read()
             dest.write_bytes(content)
             saved.append((dest, name))
 

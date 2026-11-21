@@ -19,9 +19,12 @@ from app.tenant_options import demo_tenant_ids, resolve_demo_tenant_id
 # 无需鉴权的 API 路径（静态资源由 mount 处理，不在此中间件范围）
 PUBLIC_API_PATHS = {
     "/api/health",
-    "/api/eval/dashboard",
-    "/api/middleware/map",
     "/api/auth/config",
+}
+
+# 非 /api/ 前缀但需要鉴权的路径（例如 Prometheus 抓取端点）
+PROTECTED_PATHS = {
+    "/metrics",
 }
 
 
@@ -86,7 +89,8 @@ class AuthMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         path = request.url.path
-        if not path.startswith("/api/") or path in PUBLIC_API_PATHS:
+        needs_auth = path.startswith("/api/") or path in PROTECTED_PATHS
+        if not needs_auth or path in PUBLIC_API_PATHS:
             return await call_next(request)
 
         auth_header = request.headers.get("Authorization", "")

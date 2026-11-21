@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
-from app.config import JOB_TTL_SECONDS
+from app.config import DEFAULT_TENANT, JOB_TTL_SECONDS
 from app.store.redis_client import get_redis
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,9 @@ class JobStore:
     def _key(job_id: str) -> str:
         return f"job:{job_id}"
 
-    def create(self, doc_id: str, filename: str) -> str:
+    def create(
+        self, doc_id: str, filename: str, tenant_id: str = DEFAULT_TENANT
+    ) -> str:
         client = get_redis()
         if client is None:
             raise RuntimeError("Redis unavailable")
@@ -32,6 +34,7 @@ class JobStore:
             "job_id": job_id,
             "doc_id": doc_id,
             "filename": filename,
+            "tenant_id": tenant_id,
             "status": "PENDING",
             "chunk_count": 0,
             "message": "任务已创建，等待处理",
