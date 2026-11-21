@@ -18,6 +18,10 @@ def _tea_settings(monkeypatch):
             python="python3",
             timeout_sec=30,
             kb_tenant="tea",
+            transport="subprocess",
+            mcp_command="python3",
+            mcp_args=(),
+            mcp_timeout_sec=30,
         ),
     )
 

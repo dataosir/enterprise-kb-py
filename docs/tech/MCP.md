@@ -63,6 +63,46 @@ make dev          # :8081
 
 重启 MCP / Agent 后，对话中模型可看到上述 Tools 并按需调用。
 
+## TEA 独立 MCP（P0 / P2）
+
+TEA 仓库提供 **第二个** stdio Server（`tea_*` 只读工具），与内嵌在 `enterprise-kb` MCP 中的同名工具 **JSON 契约一致**。
+
+| 部署方式 | `KB_MCP_EMBED_TEA` | Cursor / goose 配置 |
+|----------|-------------------|---------------------|
+| **兼容（默认）** | `true` | 只配 `enterprise-kb` 即可（`TEA_ENABLED=true` 时含 `tea_*`） |
+| **双 Server（推荐内网）** | `false` | 同时配 `enterprise-kb` + `tea`；KB MCP 仅 `kb_*` |
+
+设置 `KB_MCP_EMBED_TEA=false` 后需 **重启 MCP 子进程**（重载 Cursor MCP 或 goose extension）。Web 对话框不受影响，仍走 `app/integrations/tea/transport.py`。
+
+| 项目 | 启动脚本 | 文档 |
+|------|----------|------|
+| TEA | `tea/scripts/mcp_tea_server.py` | `tea/docs/tech/MCP.md` |
+| KB | `scripts/mcp_kb_server.py` | 本文 |
+
+双 Server 配置示例（路径按本机修改）：
+
+```json
+{
+  "mcpServers": {
+    "enterprise-kb": {
+      "command": "/Users/you/enterprise-kb-py/.venv/bin/python",
+      "args": ["/Users/you/enterprise-kb-py/scripts/mcp_kb_server.py"],
+      "env": { "PYTHONPATH": "/Users/you/enterprise-kb-py" }
+    },
+    "tea": {
+      "command": "/Users/you/tea/.venv/bin/python",
+      "args": ["/Users/you/tea/scripts/mcp_tea_server.py"],
+      "env": {
+        "TEA_HOME": "/Users/you/tea",
+        "PYTHONPATH": "/Users/you/tea"
+      }
+    }
+  }
+}
+```
+
+Web 对话框与 KB 内嵌 MCP 的 `tea_*` 均经 `app/integrations/tea/transport.py`：`TEA_TRANSPORT=subprocess`（默认，子进程 CLI）或 `mcp`（短连接 stdio 调 tea 独立 Server）。`tea_eval` 在 `mcp` 模式下仍回退子进程（tea MCP P0 未暴露 eval）。
+
 ## goose
 
 在 goose 的 MCP / extensions 配置中使用相同的 **command + args + env** 启动 `scripts/mcp_kb_server.py`（字段名以 goose 文档为准）。

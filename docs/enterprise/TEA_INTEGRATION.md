@@ -151,16 +151,20 @@ NAS 上 TEA 与 KB 同机时：`TEA_HOME=/vol1/@team/code/tea`，ingest job 与 
 
 **Phase 3 — 与 MCP 对齐**
 
-- 在 `app/mcp/server.py` 注册同名 `tea_*` tools，供 Cursor/goose 与 Web 共用 `tea_adapter`。
+- 在 `app/mcp/server.py` 注册同名 `tea_*` tools，供 Cursor/goose 与 Web 共用 `tea_adapter`（✅ 默认 `KB_MCP_EMBED_TEA=true` 内嵌；设为 `false` 时仅 IDE 双 Server 暴露 `tea_*`）。
+- **P0 补充**：TEA 仓库独立 MCP `scripts/mcp_tea_server.py` — IDE 可双 Server；详见 `tea/docs/tech/MCP.md` 与 KB `docs/tech/MCP.md` §TEA。
 
 ### 5.3 适配层 `app/integrations/tea/`
 
 ```text
 app/integrations/tea/
   __init__.py
-  config.py          # TEA_HOME, TEA_PYTHON, TIMEOUT, TEA_KB_TENANT
-  runner.py            # run_cli(argv) -> {stdout, stderr, exit_code, duration_ms}
-  tools.py             # 各 tool 实现：拼 argv 或只读 JSON
+  config.py          # TEA_HOME, TEA_PYTHON, TIMEOUT, TEA_KB_TENANT, TEA_TRANSPORT
+  runner.py            # run_cli(argv) -> TeaResult（子进程白名单）
+  transport.py         # subprocess | mcp 工厂
+  subprocess_transport.py
+  mcp_transport.py     # stdio Client 调 tea/scripts/mcp_tea_server.py
+  tools.py             # TOOL_CATALOG + execute_tea_tool_by_name → transport
   sanitize.py          # 去掉 ANSI、截断长度
 ```
 
@@ -217,6 +221,9 @@ TEA_HOME=/vol1/@team/code/tea
 TEA_PYTHON=/vol1/@team/code/tea/.venv/bin/python
 TEA_CLI_TIMEOUT_SEC=120
 TEA_KB_TENANT=tea
+TEA_TRANSPORT=mcp
+# KB MCP 瘦身：false 时 Cursor 需同时挂 tea MCP（见 docs/tech/MCP.md）
+# KB_MCP_EMBED_TEA=false
 TEA_INGEST_AFTER_SEED=true
 ```
 

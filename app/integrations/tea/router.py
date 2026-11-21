@@ -4,8 +4,9 @@ import re
 from dataclasses import dataclass
 
 from app.integrations.tea.config import tea_settings
-from app.integrations.tea.runner import TeaResult, run_tea_cli
+from app.integrations.tea.runner import TeaResult
 from app.integrations.tea.tools import execute_tea_tool_by_name, parse_stock_code
+from app.integrations.tea.transport import get_tea_transport
 
 
 @dataclass(frozen=True)
@@ -100,20 +101,4 @@ def execute_tea_tool(match: TeaToolMatch) -> TeaResult:
 
 
 def tea_health_probe() -> dict:
-    cfg = tea_settings
-    base = {
-        "enabled": cfg.enabled,
-        "teaHome": str(cfg.home),
-        "homeExists": cfg.home.is_dir(),
-        "kbTenant": cfg.kb_tenant,
-        "python": cfg.python,
-    }
-    if not cfg.available():
-        base["status"] = "disabled"
-        return base
-    probe = run_tea_cli(["weather"], timeout=min(30, cfg.timeout_sec))
-    base["status"] = "ok" if probe.ok else "error"
-    base["probeExitCode"] = probe.exit_code
-    if not probe.ok:
-        base["probeError"] = probe.text[:300]
-    return base
+    return get_tea_transport().health_probe()

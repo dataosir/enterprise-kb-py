@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
 
-from app.config import TEA_ENABLED
+from app.config import KB_MCP_EMBED_TEA, TEA_ENABLED
 from app.mcp.bootstrap import get_mcp_engine
 from app.mcp.handlers import (
     kb_ask_json,
@@ -14,17 +14,29 @@ from app.mcp.handlers import (
 )
 from app.mcp import tea_handlers as tea_mcp
 
+def tea_tools_embedded_in_kb_mcp() -> bool:
+    from app.config import KB_MCP_EMBED_TEA as embed
+    from app.config import TEA_ENABLED as enabled
+
+    return enabled and embed
+
+
+_mcp_instructions = (
+    "企业知识库 RAG：kb_search 仅检索片段；kb_ask 基于库内文档生成答案并附引用。"
+    "与 HTTP API /api/chat、/api/chat/sources 语义一致。"
+)
+if tea_tools_embedded_in_kb_mcp():
+    _mcp_instructions += (
+        " TEA 整合已启用：本 Server 含 tea_* 工具（只读/受控 eval），需 TEA_HOME。"
+    )
+elif TEA_ENABLED:
+    _mcp_instructions += (
+        " TEA 已启用但本 Server 不含 tea_*；请在 MCP 客户端另配 tea 独立 Server。"
+    )
+
 mcp = MCPServer(
     "enterprise-kb",
-    instructions=(
-        "企业知识库 RAG：kb_search 仅检索片段；kb_ask 基于库内文档生成答案并附引用。"
-        "与 HTTP API /api/chat、/api/chat/sources 语义一致。"
-        + (
-            " TEA 整合已启用：tea_* 工具调用 TEA CLI（只读/受控 eval），需 TEA_HOME 配置。"
-            if TEA_ENABLED
-            else ""
-        )
-    ),
+    instructions=_mcp_instructions,
 )
 
 
@@ -59,7 +71,7 @@ def kb_ask(question: str, conversation_id: str | None = None) -> str:
     return kb_ask_json(get_mcp_engine(), question, conversation_id)
 
 
-if TEA_ENABLED:
+if tea_tools_embedded_in_kb_mcp():
 
     @mcp.tool(description="检查 TEA 整合状态（TEA_HOME、weather 探测）。")
     def tea_health() -> str:

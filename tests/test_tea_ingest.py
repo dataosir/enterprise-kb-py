@@ -17,6 +17,10 @@ def test_ingest_tea_reports_seed_dedup(tmp_path, monkeypatch):
         python="python3",
         timeout_sec=30,
         kb_tenant="tea",
+        transport="subprocess",
+        mcp_command="python3",
+        mcp_args=(),
+        mcp_timeout_sec=30,
     )
     reports = tmp_path / "reports"
     reports.mkdir()
@@ -44,6 +48,10 @@ def test_ingest_tea_reports_glob(tmp_path, monkeypatch):
         python="python3",
         timeout_sec=30,
         kb_tenant="tea",
+        transport="subprocess",
+        mcp_command="python3",
+        mcp_args=(),
+        mcp_timeout_sec=30,
     )
     reports = tmp_path / "reports"
     reports.mkdir()
