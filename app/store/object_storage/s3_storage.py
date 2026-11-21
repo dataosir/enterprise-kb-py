@@ -1,11 +1,24 @@
 from __future__ import annotations
 
 import logging
+import re
 import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
 logger = logging.getLogger(__name__)
+
+_ASSET_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,8}$")
+
+
+def _normalize_asset(asset_id: str, suffix: str) -> tuple[str, str]:
+  if not _ASSET_ID_RE.fullmatch(asset_id):
+    raise ValueError(f"Invalid asset id: {asset_id}")
+  normalized = suffix if suffix.startswith(".") else f".{suffix}"
+  if not _SUFFIX_RE.fullmatch(normalized):
+    raise ValueError(f"Invalid asset suffix: {suffix}")
+  return asset_id, normalized.lower()
 
 
 class S3ObjectStorage:
@@ -43,6 +56,56 @@ class S3ObjectStorage:
     key = f"uploads/{tenant_id}/{doc_id}/{filename}"
     self._client.put_object(Bucket=self.bucket, Key=key, Body=content)
     return f"s3://{self.bucket}/{key}"
+
+  def read_bytes(self, storage_ref: str) -> bytes:
+    if storage_ref.startswith("s3://"):
+      bucket, key = self._parse_ref(storage_ref)
+      response = self._client.get_object(Bucket=bucket, Key=key)
+      return response["Body"].read()
+    return Path(storage_ref).read_bytes()
+
+  @staticmethod
+  def _asset_key(tenant_id: str, doc_id: str, asset_id: str, suffix: str) -> str:
+    return f"assets/{tenant_id}/{doc_id}/{asset_id}{suffix}"
+
+  def put_asset(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    content: bytes,
+    suffix: str = ".png",
+  ) -> str:
+    asset_id, suffix = _normalize_asset(asset_id, suffix)
+    key = self._asset_key(tenant_id, doc_id, asset_id, suffix)
+    self._client.put_object(Bucket=self.bucket, Key=key, Body=content)
+    return f"s3://{self.bucket}/{key}"
+
+  def get_asset_bytes(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    suffix: str = ".png",
+  ) -> bytes:
+    asset_id, suffix = _normalize_asset(asset_id, suffix)
+    key = self._asset_key(tenant_id, doc_id, asset_id, suffix)
+    try:
+      response = self._client.get_object(Bucket=self.bucket, Key=key)
+    except Exception as exc:
+      raise FileNotFoundError(f"Asset not found: {asset_id}{suffix}") from exc
+    return response["Body"].read()
+
+  def delete_doc_assets(self, tenant_id: str, doc_id: str) -> None:
+    prefix = f"assets/{tenant_id}/{doc_id}/"
+    paginator = self._client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=self.bucket, Prefix=prefix):
+      objects = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+      if objects:
+        self._client.delete_objects(
+          Bucket=self.bucket,
+          Delete={"Objects": objects, "Quiet": True},
+        )
 
   def resolve_local_path(self, storage_ref: str) -> Path:
     if not storage_ref.startswith("s3://"):

@@ -1,8 +1,22 @@
 from __future__ import annotations
 
+import re
+import shutil
 from pathlib import Path
 
 from app.config import UPLOAD_DIR
+
+_ASSET_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,8}$")
+
+
+def _normalize_asset(asset_id: str, suffix: str) -> tuple[str, str]:
+    if not _ASSET_ID_RE.fullmatch(asset_id):
+        raise ValueError(f"Invalid asset id: {asset_id}")
+    normalized = suffix if suffix.startswith(".") else f".{suffix}"
+    if not _SUFFIX_RE.fullmatch(normalized):
+        raise ValueError(f"Invalid asset suffix: {suffix}")
+    return asset_id, normalized.lower()
 
 
 class LocalObjectStorage:
@@ -22,6 +36,45 @@ class LocalObjectStorage:
     saved_path = tenant_dir / f"{doc_id}_{filename}"
     saved_path.write_bytes(content)
     return str(saved_path)
+
+  def read_bytes(self, storage_ref: str) -> bytes:
+    return Path(storage_ref).read_bytes()
+
+  def _asset_dir(self, tenant_id: str, doc_id: str) -> Path:
+    return UPLOAD_DIR / tenant_id / doc_id / "assets"
+
+  def put_asset(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    content: bytes,
+    suffix: str = ".png",
+  ) -> str:
+    asset_id, suffix = _normalize_asset(asset_id, suffix)
+    asset_dir = self._asset_dir(tenant_id, doc_id)
+    asset_dir.mkdir(parents=True, exist_ok=True)
+    path = asset_dir / f"{asset_id}{suffix}"
+    path.write_bytes(content)
+    return str(path)
+
+  def get_asset_bytes(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    suffix: str = ".png",
+  ) -> bytes:
+    asset_id, suffix = _normalize_asset(asset_id, suffix)
+    path = self._asset_dir(tenant_id, doc_id) / f"{asset_id}{suffix}"
+    if not path.is_file():
+      raise FileNotFoundError(f"Asset not found: {asset_id}{suffix}")
+    return path.read_bytes()
+
+  def delete_doc_assets(self, tenant_id: str, doc_id: str) -> None:
+    asset_dir = self._asset_dir(tenant_id, doc_id)
+    if asset_dir.is_dir():
+      shutil.rmtree(asset_dir, ignore_errors=True)
 
   def resolve_local_path(self, storage_ref: str) -> Path:
     return Path(storage_ref)

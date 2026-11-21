@@ -35,6 +35,31 @@ class FallbackObjectStorage:
   def put_upload(self, tenant_id: str, doc_id: str, filename: str, content: bytes) -> str:
     return self._inner.put_upload(tenant_id, doc_id, filename, content)
 
+  def read_bytes(self, storage_ref: str) -> bytes:
+    return self._inner.read_bytes(storage_ref)
+
+  def put_asset(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    content: bytes,
+    suffix: str = ".png",
+  ) -> str:
+    return self._inner.put_asset(tenant_id, doc_id, asset_id, content, suffix)
+
+  def get_asset_bytes(
+    self,
+    tenant_id: str,
+    doc_id: str,
+    asset_id: str,
+    suffix: str = ".png",
+  ) -> bytes:
+    return self._inner.get_asset_bytes(tenant_id, doc_id, asset_id, suffix)
+
+  def delete_doc_assets(self, tenant_id: str, doc_id: str) -> None:
+    self._inner.delete_doc_assets(tenant_id, doc_id)
+
   def resolve_local_path(self, storage_ref: str):
     return self._inner.resolve_local_path(storage_ref)
 

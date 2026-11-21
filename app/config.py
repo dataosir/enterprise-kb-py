@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from pathlib import Path
@@ -6,6 +7,8 @@ from urllib.parse import quote_plus
 from dotenv import load_dotenv
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
 
 _hf_endpoint = (os.getenv("HF_ENDPOINT") or "").strip().rstrip("/")
 if _hf_endpoint:
@@ -44,13 +47,45 @@ MAX_CONTEXT_CHARS = int(os.getenv("RAG_MAX_CONTEXT_CHARS", "4000"))
 SNIPPET_LENGTH = int(os.getenv("RAG_SNIPPET_LENGTH", "200"))
 MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "20"))
 
+# 多模态入库：PDF 版面/图片 OCR；未安装可选依赖时自动降级为纯文本
+MULTIMODAL_ENABLED = os.getenv("MULTIMODAL_ENABLED", "true").lower() in {"1", "true", "yes"}
+OCR_ENABLED = os.getenv("OCR_ENABLED", "auto").strip().lower()  # auto | true | false
+OCR_LANG = os.getenv("OCR_LANG", "chi_sim+eng").strip() or "chi_sim+eng"
+OCR_MIN_PAGE_CHARS = int(os.getenv("OCR_MIN_PAGE_CHARS", "40"))
+PDF_IMAGE_MIN_BYTES = int(os.getenv("PDF_IMAGE_MIN_BYTES", "4096"))
+
+# 业务排序：相关性底线在套用来源/状态/时间因子之前生效
+RAG_RELEVANCE_FLOOR = float(os.getenv("RAG_RELEVANCE_FLOOR", "0.35"))
+RAG_RANKING_POLICY_ENABLED = os.getenv("RAG_RANKING_POLICY_ENABLED", "true").lower() in {"1", "true", "yes"}
+
 DEFAULT_SYSTEM_PROMPT = (
     "你是企业内部知识库助手。仅根据提供的上下文回答，"
     "不知道就说不知道。回答简洁，并在末尾列出引用文档名。"
 )
 
 _score_threshold_raw = os.getenv("RAG_SCORE_THRESHOLD", "").strip()
-SCORE_THRESHOLD: float | None = float(_score_threshold_raw) if _score_threshold_raw else None
+
+
+def _parse_relevance_threshold(raw: str) -> float | None:
+    if not raw:
+        return None
+    try:
+        value = float(raw)
+    except ValueError:
+        logger.warning("RAG_SCORE_THRESHOLD 不是数字，已忽略: %s", raw)
+        return None
+    if not 0.0 <= value <= 1.0:
+        # 兼容旧版 L2 距离阈值配置，避免其在新相关性语义下过滤掉全部结果
+        logger.warning(
+            "RAG_SCORE_THRESHOLD=%s 超出相关性 [0,1]，已忽略并使用 RAG_RELEVANCE_FLOOR",
+            raw,
+        )
+        return None
+    return value
+
+
+# 相关性下限（越大越相关，[0,1]）；留空则用 RAG_RELEVANCE_FLOOR
+SCORE_THRESHOLD: float | None = _parse_relevance_threshold(_score_threshold_raw)
 
 RETRIEVAL_MODE = os.getenv("RAG_RETRIEVAL_MODE", "vector")
 HYBRID_ALPHA = float(os.getenv("RAG_HYBRID_ALPHA", "0.5"))
