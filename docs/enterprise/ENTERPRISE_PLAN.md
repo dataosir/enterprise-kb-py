@@ -141,8 +141,9 @@ app/services/
 question
   → vectorstore.similarity_search_with_score(k=fetch_k)
   → normalize relevance ∈ [0,1]
+  → optional rerank / MMR(fetch_k → top_k)
   → filter(relevance >= score_threshold / RAG_RELEVANCE_FLOOR)
-  → optional MMR(fetch_k → top_k)           # 新增
+  → if empty: compressed-query fallback（重跑一次）
   → source/status/time factors
   → context_builder.truncate(top_k, max_context_chars)
   → LLM

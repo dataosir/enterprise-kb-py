@@ -147,9 +147,10 @@ OCR_ENABLED=auto              # 缺少 pytesseract/Pillow 时自动关闭
 OCR_LANG=chi_sim+eng          # 缺少中文包时自动退回 eng
 RAG_RELEVANCE_FLOOR=0.35      # 归一化相关性下限
 RAG_RANKING_POLICY_ENABLED=true
+RAG_QUERY_FALLBACK_ENABLED=true   # 首轮无结果时压缩 query 重试
 ```
 
-检索分数统一为越大越相关的 `relevance ∈ [0,1]`，再按 `来源权重 × 状态因子 × 时间因子` 计算最终分；每次检索返回 `scoreBreakdown`，便于解释排序结果。
+检索分数统一为越大越相关的 `relevance ∈ [0,1]`，再按 `来源权重 × 状态因子 × 时间因子` 计算最终分；每次检索返回 `scoreBreakdown`，便于解释排序结果。首轮过滤后无结果时，会去掉礼貌语、疑问词和标点，用关键词 Query 再检索一次，并在 `scoreBreakdown.queryStage` 标记 `primary` / `fallback`。
 
 ## 项目结构
 

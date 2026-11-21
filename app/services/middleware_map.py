@@ -510,7 +510,8 @@ def build_query_flow(health: dict[str, Any] | None = None) -> dict[str, Any]:
             "相关性下限过滤",
             description=(
                 f"丢弃归一化相关性 < {score_threshold if has_threshold else '默认下限'} 的 chunk，"
-                "再应用来源/状态/时间权重。MMR 无相似度分数，不做熔断。"
+                "再应用来源/状态/时间权重。MMR 无相似度分数，不做熔断；"
+                "若过滤后为空则尝试压缩 query 回退。"
             ),
             middleware_ids=[vector_mw],
             phase="retrieval",

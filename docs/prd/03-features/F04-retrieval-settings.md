@@ -48,6 +48,7 @@
 2. 立即生效项更新内存 `RagSettings` 并写 JSON。
 3. Chunk 变更仅更新目标值；`indexedChunkSize` 在 `reindex` 后同步。
 4. `POST /api/settings/rag/reindex` 遍历 READY 文档重新入库。
+5. 首轮检索过滤后为空且 `RAG_QUERY_FALLBACK_ENABLED=true` 时，去掉礼貌语/疑问词/标点后重试一次；`scoreBreakdown.queryStage` 标记 `primary` 或 `fallback`。
 
 **边界**：Rerank 懒加载约 +400MB 内存，低内存设备慎用。
 

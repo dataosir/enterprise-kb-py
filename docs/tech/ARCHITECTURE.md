@@ -82,10 +82,10 @@
 用户问题
     → 会话历史（Redis 或内存，可配置 history_turns）
     → BGE Embedding 向量化
-    → fetch_k 初筛（向量 / hybrid RRF / MMR）
-    → 分数归一化为相关性 relevance ∈ [0,1]
-    → 可选相关性下限过滤（score_threshold / RAG_RELEVANCE_FLOOR）
+    → fetch_k 初筛（向量 / hybrid RRF / MMR），分数归一化为 relevance ∈ [0,1]
     → 可选 BGE Cross-Encoder Rerank
+    → 相关性下限过滤（score_threshold / RAG_RELEVANCE_FLOOR）
+    → 无结果时压缩 query（去礼貌语/疑问词）重跑一次
     → 业务排序：来源权重 × 状态因子 × 时间因子（可配置开关）
     → context_builder 按 max_context_chars 截断
     → ChatOpenAI (DeepSeek) 流式/非流式生成
