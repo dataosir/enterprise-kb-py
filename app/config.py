@@ -153,6 +153,8 @@ S3_BUCKET = _env("S3_BUCKET", "enterprise-kb")
 AUTH_ENABLED = _env("AUTH_ENABLED", "false").lower() in {"1", "true", "yes"}
 JWT_SECRET = _env("JWT_SECRET", "changeme-jwt-secret")
 DEFAULT_TENANT = _env("DEFAULT_TENANT", "default")
+# Demo 模式 Web 下拉切换租户时由浏览器发送（见 app/tenant_options.py）
+KB_TENANT_HEADER = "X-KB-Tenant"
 JWT_TTL_SECONDS = int(os.getenv("JWT_TTL_SECONDS", "86400"))
 AUDIT_DIR = DATA_DIR / "audit"
 
@@ -163,6 +165,8 @@ TEA_PYTHON = _env("TEA_PYTHON")
 TEA_CLI_TIMEOUT_SEC = int(os.getenv("TEA_CLI_TIMEOUT_SEC", "120"))
 TEA_KB_TENANT = _env("TEA_KB_TENANT", "tea")
 TEA_HYBRID_RAG = _env("TEA_HYBRID_RAG", "true").lower() in {"1", "true", "yes"}
+# false 时 KB MCP 仅 kb_*；IDE 需同时配置 tea 独立 MCP（见 docs/tech/MCP.md）
+KB_MCP_EMBED_TEA = _env("KB_MCP_EMBED_TEA", "true").lower() in {"1", "true", "yes"}
 
 # 服务端文件夹导入 Markdown 允许的额外根目录（逗号分隔）
 DOCUMENT_IMPORT_ROOTS = [
