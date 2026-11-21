@@ -8,6 +8,7 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from app.config import AUTH_ENABLED, ASYNC_INGEST, ASYNC_INGEST_THRESHOLD_MB, BASE_DIR, DEFAULT_TENANT, MAX_UPLOAD_SIZE_MB, TEA_ENABLED, TEA_KB_TENANT
 from app.models import (
@@ -528,36 +529,39 @@ async def upload_document(
 
     doc_id = str(uuid4())
     filename = Path(file.filename).name
-    storage_ref = storage.put_upload(tenant.tenant_id, doc_id, filename, content)
+    storage_ref = await run_in_threadpool(
+        storage.put_upload, tenant.tenant_id, doc_id, filename, content
+    )
 
     use_async = (
         ASYNC_INGEST
-        and redis_status() == "connected"
+        and await run_in_threadpool(redis_status) == "connected"
         and len(content) >= ASYNC_INGEST_THRESHOLD_MB * 1024 * 1024
     )
 
     if use_async:
-        get_document_store().add(
-            DocumentRecord(
-                id=doc_id,
-                filename=filename,
-                file_path=storage_ref,
-                file_size=len(content),
-                chunk_count=0,
-                status="PROCESSING",
-                created_at=datetime.now(timezone.utc),
-                tenant_id=tenant.tenant_id,
-            )
+        record = DocumentRecord(
+            id=doc_id,
+            filename=filename,
+            file_path=storage_ref,
+            file_size=len(content),
+            chunk_count=0,
+            status="PROCESSING",
+            created_at=datetime.now(timezone.utc),
+            tenant_id=tenant.tenant_id,
         )
+        await run_in_threadpool(get_document_store().add, record)
         try:
             job_store = get_job_store()
-            job_id = job_store.create(doc_id, filename, tenant.tenant_id)
+            job_id = await run_in_threadpool(
+                job_store.create, doc_id, filename, tenant.tenant_id
+            )
             enqueued = await enqueue_ingest_job(doc_id, job_id)
             if not enqueued:
                 raise RuntimeError("任务入队失败")
         except Exception as exc:
-            storage.delete(storage_ref)
-            get_document_store().delete(doc_id)
+            await run_in_threadpool(storage.delete, storage_ref)
+            await run_in_threadpool(get_document_store().delete, doc_id)
             raise HTTPException(status_code=500, detail=f"异步入库任务创建失败: {exc}") from exc
 
         _audit_from_request(
@@ -575,16 +579,19 @@ async def upload_document(
             job_id=job_id,
         )
 
-    try:
-        chunk_count = get_rag_engine().ingest_file(
+    def _ingest() -> int:
+        return get_rag_engine().ingest_file(
             storage_ref,
             filename,
             doc_id,
             file_size=len(content),
             tenant_id=tenant.tenant_id,
         )
+
+    try:
+        chunk_count = await run_in_threadpool(_ingest)
     except Exception as exc:
-        storage.delete(storage_ref)
+        await run_in_threadpool(storage.delete, storage_ref)
         raise HTTPException(status_code=500, detail=f"文档入库失败: {exc}") from exc
 
     _audit_from_request(
@@ -693,7 +700,7 @@ def import_folder(
 
 
 @app.post("/api/documents/import-md-batch", response_model=ImportFolderResponse)
-async def import_md_batch(
+def import_md_batch(
     request: Request,
     tenant: TenantContext = Depends(get_tenant_context),
     files: list[UploadFile] = File(...),
@@ -717,8 +724,7 @@ async def import_md_batch(
                 skipped += 1
                 continue
             dest = tmp_path / name
-            content = await upload.read()
-            dest.write_bytes(content)
+            dest.write_bytes(upload.file.read())
             saved.append((dest, name))
 
         for file_path, filename in saved:
