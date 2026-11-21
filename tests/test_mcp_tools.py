@@ -27,12 +27,25 @@ def _sample_chunk(**kwargs) -> RetrievedChunk:
 
 
 def test_chunk_to_dict() -> None:
-    d = chunk_to_dict(_sample_chunk())
+    d = chunk_to_dict(
+        _sample_chunk(
+            metadata={
+                "created_at": "2026-01-02T00:00:00+00:00",
+                "doc_type": "policy",
+                "doc_status": "READY",
+                "source": "tea",
+            }
+        )
+    )
     assert d["filename"] == "a.md"
     assert d["snippet"] == "hi"
     assert d["score"] == 0.9
     assert d["modality"] == "text"
     assert "scoreBreakdown" in d
+    assert d["createdAt"] == "2026-01-02T00:00:00+00:00"
+    assert d["docType"] == "policy"
+    assert d["docStatus"] == "READY"
+    assert d["source"] == "tea"
 
 
 def test_kb_health_payload_shape() -> None:

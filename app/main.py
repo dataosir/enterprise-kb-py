@@ -846,6 +846,10 @@ def _source_to_dict(source: RetrievedChunk) -> dict:
         "bbox": source.bbox,
         "assetUrl": source.asset_url,
         "scoreBreakdown": source.score_breakdown,
+        "createdAt": source.metadata.get("created_at"),
+        "docType": source.metadata.get("doc_type"),
+        "docStatus": source.metadata.get("doc_status"),
+        "source": source.metadata.get("source"),
     }
 
 

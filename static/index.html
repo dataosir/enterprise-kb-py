@@ -1914,7 +1914,13 @@
                 if (s.modality && s.modality !== 'text') label.push(s.modality);
                 link.textContent = label.join(' · ');
                 const score = typeof s.score === 'number' ? `score=${s.score.toFixed(4)}` : '';
-                link.title = [s.snippet || '', score].filter(Boolean).join('\n');
+                const provenance = [
+                    s.createdAt ? String(s.createdAt).slice(0, 10) : '',
+                    s.docType,
+                    s.docStatus,
+                    s.source,
+                ].filter(Boolean).join(' | ');
+                link.title = [s.snippet || '', provenance, score].filter(Boolean).join('\n');
                 link.addEventListener('click', () => recordCitationClick(s.filename, question));
                 box.appendChild(link);
 

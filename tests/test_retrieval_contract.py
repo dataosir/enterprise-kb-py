@@ -131,6 +131,12 @@ def test_source_dict_exposes_camel_case_contract() -> None:
         bbox="0,0,1,1",
         asset_url="/api/documents/doc-1/assets/p3_img1.png",
         score_breakdown={"baseRelevance": 0.7},
+        metadata={
+            "created_at": "2026-01-02T00:00:00+00:00",
+            "doc_type": "weekly",
+            "doc_status": "READY",
+            "source": "folder_upload",
+        },
     )
 
     data = main_module._source_to_dict(source)
@@ -140,6 +146,10 @@ def test_source_dict_exposes_camel_case_contract() -> None:
     assert data["modality"] == "image"
     assert data["page"] == 3
     assert data["scoreBreakdown"] == {"baseRelevance": 0.7}
+    assert data["createdAt"] == "2026-01-02T00:00:00+00:00"
+    assert data["docType"] == "weekly"
+    assert data["docStatus"] == "READY"
+    assert data["source"] == "folder_upload"
 
 
 @pytest.fixture
