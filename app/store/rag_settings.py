@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from app.config import (
@@ -110,6 +110,7 @@ class RagSettingsStore:
         hybrid_alpha: float | None = None,
         rrf_k: int | None = None,
     ) -> RagSettings:
+        previous = replace(self._settings)
         if top_k is not None:
             self._settings.top_k = top_k
         if chunk_size is not None:
@@ -143,7 +144,11 @@ class RagSettingsStore:
         if rrf_k is not None:
             self._settings.rrf_k = rrf_k
 
-        self._validate()
+        try:
+            self._validate()
+        except ValueError:
+            self._settings = previous
+            raise
         self._save()
         return self._settings
 
@@ -194,7 +199,7 @@ class RagSettingsStore:
                     indexed_chunk_overlap=int(
                         data.get("indexed_chunk_overlap", CHUNK_OVERLAP)
                     ),
-                    score_threshold=_parse_optional_float(data.get("score_threshold")),
+                    score_threshold=_parse_score_threshold(data.get("score_threshold")),
                     fetch_k=int(data.get("fetch_k", FETCH_K)),
                     use_mmr=bool(data.get("use_mmr", USE_MMR)),
                     mmr_lambda=float(data.get("mmr_lambda", MMR_LAMBDA)),
@@ -252,6 +257,17 @@ def _parse_optional_float(value: object) -> float | None:
     if value is None or value == "":
         return None
     return float(value)
+
+
+def _parse_score_threshold(value: object) -> float | None:
+    parsed = _parse_optional_float(value)
+    if parsed is not None and not 0.0 <= parsed <= 1.0:
+        logger.warning(
+            "旧版 score_threshold=%s 超出相关性 [0,1]，已忽略并使用默认下限",
+            parsed,
+        )
+        return None
+    return parsed
 
 
 _store: RagSettingsStore | None = None

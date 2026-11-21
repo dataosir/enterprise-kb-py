@@ -42,5 +42,16 @@ def test_score_threshold_must_be_relevance_range(tmp_path) -> None:
     assert store.update(score_threshold=0.6).score_threshold == 0.6
     with pytest.raises(ValueError):
         store.update(score_threshold=1.2)
+    assert store.get().score_threshold == 0.6
     with pytest.raises(ValueError):
         store.update(score_threshold=-0.1)
+    assert store.get().score_threshold == 0.6
+
+
+def test_legacy_persisted_threshold_is_ignored(tmp_path) -> None:
+    path = tmp_path / "rag.json"
+    path.write_text('{"score_threshold": 1.2}', encoding="utf-8")
+
+    store = RagSettingsStore(path)
+
+    assert store.get().score_threshold is None
