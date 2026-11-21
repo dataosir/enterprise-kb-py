@@ -293,8 +293,9 @@
             #query-flow-svg { height: 720px; }
         }
     </style>
+    <link rel="stylesheet" href="/gemini.css">
 </head>
-<body>
+<body class="page-map">
     <header>
         <h1>中间件思维导图 · AI vs 传统</h1>
         <div class="header-actions">
@@ -311,14 +312,14 @@
 
     <script>
         const GROUP_COLORS = {
-            ai: '#f59e0b',
+            ai: '#f9ab00',
             ai_served: '#a855f7',
-            traditional: '#3b82f6',
-            app: '#64748b',
-            glue: '#94a3b8',
-            ops: '#22c55e',
-            metrics: '#ef4444',
-            outcome: '#22c55e',
+            traditional: '#4285f4',
+            app: '#80868b',
+            glue: '#9aa0a6',
+            ops: '#34a853',
+            metrics: '#ea4335',
+            outcome: '#34a853',
         };
 
         let mapData = null;
@@ -377,11 +378,11 @@
         }
 
         const PHASE_COLORS = {
-            input: '#64748b',
-            context: '#3b82f6',
-            retrieval: '#f59e0b',
+            input: '#80868b',
+            context: '#4285f4',
+            retrieval: '#f9ab00',
             generation: '#a855f7',
-            output: '#22c55e',
+            output: '#34a853',
         };
 
         function isFlowStepActive(step, flow) {
@@ -564,16 +565,16 @@
                     <div class="query-flow-toolbar">
                         <span>实线 = 当前配置走的路径 · 虚线框 = 可选步骤 · 点击节点查看详情</span>
                         <div class="legend">
-                            <div class="legend-item"><span class="legend-swatch" style="background:#64748b"></span>接入</div>
-                            <div class="legend-item"><span class="legend-swatch" style="background:#f59e0b"></span>检索</div>
+                            <div class="legend-item"><span class="legend-swatch" style="background:#80868b"></span>接入</div>
+                            <div class="legend-item"><span class="legend-swatch" style="background:#f9ab00"></span>检索</div>
                             <div class="legend-item"><span class="legend-swatch" style="background:#a855f7"></span>生成</div>
-                            <div class="legend-item"><span class="legend-swatch" style="background:#22c55e"></span>输出</div>
+                            <div class="legend-item"><span class="legend-swatch" style="background:#34a853"></span>输出</div>
                         </div>
                     </div>
                     <svg id="query-flow-svg" viewBox="0 0 ${W} ${H}">
                         <defs>
                             <marker id="qf-arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                                <path d="M0,0 L6,3 L0,6 Z" fill="#3b82f6"/>
+                                <path d="M0,0 L6,3 L0,6 Z" fill="#0b57d0"/>
                             </marker>
                         </defs>
                         <g id="query-flow-root" transform="translate(${queryFlowState.tx},${queryFlowState.ty}) scale(${queryFlowState.scale})">
@@ -702,7 +703,7 @@
                 const pos = positions[n.id];
                 if (!pos) return;
                 const color = n.type === 'outcome' ? GROUP_COLORS.outcome : (GROUP_COLORS[n.group] || GROUP_COLORS.app);
-                const hl = selectedId === n.id ? ' stroke="#fff" stroke-width="3"' : '';
+                const hl = selectedId === n.id ? ' stroke="#0b57d0" stroke-width="3"' : '';
                 nodesSvg += `<g class="graph-node" data-id="${n.id}" transform="translate(${pos.x},${pos.y})">
                     <circle r="${pos.r}" fill="${color}" fill-opacity="0.28" stroke="${color}"${hl}/>
                     <text text-anchor="middle" dy="4">${n.label.length > 14 ? n.label.slice(0, 12) + '…' : n.label}</text>
@@ -713,16 +714,16 @@
                 <div class="mindmap-toolbar">
                     <span>点击节点查看职责、等价物与指标影响链 — 拖拽平移 / 滚轮缩放</span>
                     <div class="legend">
-                        <div class="legend-item"><span class="legend-swatch" style="background:#f59e0b"></span>AI 原生</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#f9ab00"></span>AI 原生</div>
                         <div class="legend-item"><span class="legend-swatch" style="background:#a855f7"></span>传统·为 AI 服务</div>
-                        <div class="legend-item"><span class="legend-swatch" style="background:#3b82f6"></span>传统互联网</div>
-                        <div class="legend-item"><span class="legend-swatch" style="background:#ef4444"></span>受影响指标</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#4285f4"></span>传统互联网</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#ea4335"></span>受影响指标</div>
                     </div>
                 </div>
                 <svg id="mindmap-svg" viewBox="0 0 ${W} ${H}">
                     <defs>
                         <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                            <path d="M0,0 L6,3 L0,6 Z" fill="#3d5270"/>
+                            <path d="M0,0 L6,3 L0,6 Z" fill="#b6c2d1"/>
                         </marker>
                     </defs>
                     <g id="graph-root" transform="translate(${graphState.tx},${graphState.ty}) scale(${graphState.scale})">

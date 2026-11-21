@@ -236,8 +236,9 @@
             #mindmap-svg { height: 480px; }
         }
     </style>
+    <link rel="stylesheet" href="/gemini.css">
 </head>
-<body>
+<body class="page-eval">
     <header>
         <h1>RAG 评测看板 · 分层指标闭环</h1>
         <div class="header-actions">
@@ -253,8 +254,8 @@
     </main>
 
     <script>
-        const LAYER_COLORS = { L1: '#22c55e', L2: '#3b82f6', L3: '#a855f7', L4: '#f59e0b', ops: '#64748b' };
-        const NODE_COLORS = { knob: '#f59e0b', metric: '#3b82f6', outcome: '#22c55e', gate: '#64748b' };
+        const LAYER_COLORS = { L1: '#34a853', L2: '#4285f4', L3: '#a855f7', L4: '#f9ab00', ops: '#80868b' };
+        const NODE_COLORS = { knob: '#f9ab00', metric: '#4285f4', outcome: '#34a853', gate: '#80868b' };
 
         let dashboardData = null;
         let graphState = { scale: 1, tx: 0, ty: 0, highlight: null };
@@ -531,16 +532,16 @@
                 <div class="mindmap-toolbar">
                     <span>指标影响思维导图 — 悬停/点击节点查看影响链</span>
                     <div class="legend">
-                        <div class="legend-item"><span class="legend-swatch" style="background:#f59e0b"></span>调参旋钮</div>
-                        <div class="legend-item"><span class="legend-swatch" style="background:#3b82f6"></span>分层指标</div>
-                        <div class="legend-item"><span class="legend-swatch" style="background:#22c55e"></span>系统质量</div>
-                        <div class="legend-item"><span class="legend-swatch" style="background:#64748b"></span>运维门禁</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#f9ab00"></span>调参旋钮</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#4285f4"></span>分层指标</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#34a853"></span>系统质量</div>
+                        <div class="legend-item"><span class="legend-swatch" style="background:#80868b"></span>运维门禁</div>
                     </div>
                 </div>
                 <svg id="mindmap-svg" viewBox="0 0 ${W} ${H}">
                     <defs>
                         <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-                            <path d="M0,0 L6,3 L0,6 Z" fill="#3d5270"/>
+                            <path d="M0,0 L6,3 L0,6 Z" fill="#b6c2d1"/>
                         </marker>
                     </defs>
                     <g id="graph-root" transform="translate(${graphState.tx},${graphState.ty}) scale(${graphState.scale})">
