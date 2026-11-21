@@ -258,6 +258,20 @@
             margin-right: 6px;
         }
         .citation:hover { color: #93c5fd; }
+        .citation-assets {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .citation-thumb {
+            max-width: 180px;
+            max-height: 120px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: #fff;
+            object-fit: contain;
+        }
         .input-area {
             padding: 16px 24px;
             border-top: 1px solid var(--border);
@@ -893,7 +907,7 @@
                 <div class="source-section-label">本地上传</div>
                 <label class="upload-btn">
                     上传文件
-                    <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.md,.txt,.html">
+                    <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.md,.txt,.html,.png,.jpg,.jpeg,.webp,.bmp,.tif,.tiff">
                 </label>
                 <label class="upload-btn secondary">
                     选择文件夹（Markdown）
@@ -990,8 +1004,8 @@
                         <input type="range" id="fetchKInput" min="4" max="50" step="1" value="20">
                     </div>
                     <div class="field">
-                        <label>相似度阈值 (L2，留空=不过滤)</label>
-                        <input type="number" id="scoreThresholdInput" min="0" step="0.01" placeholder="不过滤">
+                        <label>相关性下限 (0–1，留空=用默认)</label>
+                        <input type="number" id="scoreThresholdInput" min="0" max="1" step="0.01" placeholder="默认 0.35">
                     </div>
                     <div class="field-row">
                         <label for="useMmrInput">启用 MMR 多样性</label>
@@ -1889,16 +1903,44 @@
             const box = document.createElement('div');
             box.className = 'sources';
             box.appendChild(document.createTextNode('引用: '));
+            const assets = document.createElement('div');
+            assets.className = 'citation-assets';
             sources.forEach((s, i) => {
                 if (i > 0) box.appendChild(document.createTextNode(', '));
                 const link = document.createElement('span');
                 link.className = 'citation';
-                link.textContent = s.filename;
-                link.title = s.snippet || '';
+                const label = [s.filename];
+                if (s.page) label.push(`p${s.page}`);
+                if (s.modality && s.modality !== 'text') label.push(s.modality);
+                link.textContent = label.join(' · ');
+                const score = typeof s.score === 'number' ? `score=${s.score.toFixed(4)}` : '';
+                link.title = [s.snippet || '', score].filter(Boolean).join('\n');
                 link.addEventListener('click', () => recordCitationClick(s.filename, question));
                 box.appendChild(link);
+
+                if (s.assetUrl && (s.modality === 'image' || s.modality === 'page_scan')) {
+                    const img = document.createElement('img');
+                    img.className = 'citation-thumb';
+                    img.alt = `${s.filename} 引用图片`;
+                    img.title = s.snippet || s.filename;
+                    img.hidden = true;
+                    assets.appendChild(img);
+                    loadCitationThumb(s.assetUrl, img);
+                }
             });
+            if (assets.childElementCount) box.appendChild(assets);
             botMsg.appendChild(box);
+        }
+
+        async function loadCitationThumb(url, img) {
+            try {
+                const res = await apiFetch(url);
+                if (!res.ok) return;
+                const objectUrl = URL.createObjectURL(await res.blob());
+                img.onload = () => URL.revokeObjectURL(objectUrl);
+                img.src = objectUrl;
+                img.hidden = false;
+            } catch { /* 缩略图失败不影响文字引用 */ }
         }
 
         async function recordCitationClick(filename, question) {

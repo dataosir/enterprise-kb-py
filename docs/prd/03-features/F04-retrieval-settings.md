@@ -31,7 +31,7 @@
 |---|---|---|---|
 | `topK` | 4 | 立即 | 最终检索片段数 |
 | `fetchK` | 20 | 立即 | 初筛候选数 |
-| `scoreThreshold` | null | 立即 | L2 距离上限过滤 |
+| `scoreThreshold` | null（回退 `RAG_RELEVANCE_FLOOR=0.35`） | 立即 | 归一化相关性下限 `[0,1]`，越大越相关；低于下限丢弃（MMR 无相似度分数，不熔断） |
 | `useMmr` | false | 立即 | 最大边际相关性 |
 | `mmrLambda` | 0.5 | 立即 | MMR 相关性权重 |
 | `useRerank` | false | 立即 | Cross-Encoder 重排 |

@@ -6,9 +6,11 @@
 
 ## 功能
 
-- 文档上传（PDF / Word / Markdown / TXT）
+- 文档上传（PDF / Word / Markdown / TXT / 图片）
+- PDF 文本页、扫描页 OCR、内嵌图片 OCR（可选 tesseract）
 - Chroma 向量检索 + RAG 问答
-- 引用来源返回
+- 引用来源返回（页码 / 模态 / 图片缩略图）
+- 可解释排序：相关性下限 + 来源权重 + 状态因子 + 时间衰减
 - SSE 流式输出
 - 启动自动加载 `sample-docs/`（仅首次，不重复入库）
 - 文档列表 / 删除 / 健康检查
@@ -130,6 +132,25 @@ EMBEDDING_PROVIDER=openai
 OPENAI_EMBEDDING_MODEL=text-embedding-3-small
 ```
 
+### 多模态与可解释排序
+
+PDF 文本页直接抽取；扫描页和内嵌图片走 OCR，引用会附页码与图片缩略图。OCR 是可选能力：
+
+```bash
+# macOS
+brew install tesseract tesseract-lang
+# Ubuntu / Debian
+sudo apt install tesseract-ocr tesseract-ocr-chi-sim
+
+# .env
+OCR_ENABLED=auto              # 缺少 pytesseract/Pillow 时自动关闭
+OCR_LANG=chi_sim+eng          # 缺少中文包时自动退回 eng
+RAG_RELEVANCE_FLOOR=0.35      # 归一化相关性下限
+RAG_RANKING_POLICY_ENABLED=true
+```
+
+检索分数统一为越大越相关的 `relevance ∈ [0,1]`，再按 `来源权重 × 状态因子 × 时间因子` 计算最终分；每次检索返回 `scoreBreakdown`，便于解释排序结果。
+
 ## 项目结构
 
 ```
@@ -152,6 +173,7 @@ static/                  # Web UI
 | `/api/documents` | GET | 文档列表 |
 | `/api/documents/upload` | POST | 上传文档（大文件可异步入库） |
 | `/api/documents/{id}` | DELETE | 删除文档 |
+| `/api/documents/{id}/assets/{name}` | GET | 读取原始文档或派生图片（租户隔离） |
 | `/api/jobs/{id}` | GET | 异步入库任务状态（需 Redis） |
 | `/api/chat` | POST | 问答 |
 | `/api/chat/stream` | GET | SSE 流式问答 |

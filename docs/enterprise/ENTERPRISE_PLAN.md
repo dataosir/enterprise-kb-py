@@ -109,7 +109,7 @@
 
 | 参数 | 类型 | 默认值 | 生效方式 | 说明 |
 |------|------|--------|----------|------|
-| `score_threshold` | float | `null`（不过滤） | 立即 | L2 距离上限，超过则丢弃 |
+| `score_threshold` | float | `null`（回退 `RAG_RELEVANCE_FLOOR`） | 立即 | 归一化相关性下限 `[0,1]`，低于则丢弃 |
 | `fetch_k` | int | `20` | 立即 | 初筛候选数（Rerank / MMR 前） |
 | `use_mmr` | bool | `false` | 立即 | 最大边际相关性，减少重复片段 |
 | `mmr_lambda` | float | `0.5` | 立即 | 0=多样性，1=相关性 |
@@ -140,8 +140,10 @@ app/services/
 ```
 question
   → vectorstore.similarity_search_with_score(k=fetch_k)
-  → filter(score <= score_threshold)        # 新增
+  → normalize relevance ∈ [0,1]
+  → filter(relevance >= score_threshold / RAG_RELEVANCE_FLOOR)
   → optional MMR(fetch_k → top_k)           # 新增
+  → source/status/time factors
   → context_builder.truncate(top_k, max_context_chars)
   → LLM
 ```
