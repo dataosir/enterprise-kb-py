@@ -114,12 +114,21 @@ def auth_config() -> dict[str, bool]:
     return {"authEnabled": AUTH_ENABLED}
 
 
+def _tenant_ui_catalog() -> tuple[list[dict[str, str]], bool]:
+    from app.tenant_options import ui_tenant_catalog
+
+    return ui_tenant_catalog()
+
+
 @app.get("/api/ui/config", response_model=UiConfigResponse)
 def ui_config() -> UiConfigResponse:
+    catalog, switch_enabled = _tenant_ui_catalog()
     return UiConfigResponse(
         teaEnabled=TEA_ENABLED,
         teaKbTenant=TEA_KB_TENANT,
         showAdvancedSettings=False,
+        tenantSwitchEnabled=switch_enabled,
+        availableTenants=catalog,
     )
 
 
@@ -178,13 +187,18 @@ def tea_eval_endpoint(
 
 @app.get("/api/me", response_model=MeResponse)
 def get_me(tenant: TenantContext = Depends(get_tenant_context)) -> MeResponse:
+    from app.tenant_options import demo_tenant_display_name
+
+    catalog, switch_enabled = _tenant_ui_catalog()
     return MeResponse(
         authEnabled=AUTH_ENABLED,
         tenantId=tenant.tenant_id,
-        tenantDisplayName=tenant.tenant_id,
+        tenantDisplayName=demo_tenant_display_name(tenant.tenant_id),
         userId=tenant.user_id,
         displayName=_display_name_for_user(tenant.user_id),
         roles=tenant.roles,
+        tenantSwitchEnabled=switch_enabled,
+        availableTenants=catalog,
     )
 
 
@@ -240,8 +254,8 @@ def sync_es_index() -> EsSyncResult:
 
 
 @app.get("/api/health", response_model=HealthResponse)
-def health() -> HealthResponse:
-    return build_health_response()
+def health(tenant: TenantContext = Depends(get_tenant_context)) -> HealthResponse:
+    return build_health_response(tenant_id=tenant.tenant_id)
 
 
 @app.get("/metrics")
@@ -257,7 +271,7 @@ def eval_dashboard() -> dict:
 @app.get("/api/middleware/map")
 def middleware_map() -> dict:
     engine = get_rag_engine()
-    health_data = health().model_dump(by_alias=True)
+    health_data = build_health_response().model_dump(by_alias=True)
     health_data["rag_settings"] = engine.settings_store.get().to_api_dict()
     return build_middleware_map(health_data)
 

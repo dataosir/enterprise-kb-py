@@ -60,6 +60,16 @@
             text-overflow: ellipsis;
             white-space: nowrap;
         }
+        select.identity-chip.tenant-select {
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 13px;
+            padding-right: 22px;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2393c5fd' d='M3 4.5 6 8 9 4.5'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 8px center;
+        }
         .identity-meta { color: var(--muted); font-size: 12px; }
         .identity-role {
             padding: 2px 8px;
@@ -168,6 +178,12 @@
             flex: 1;
             overflow-y: auto;
             padding: 8px;
+        }
+        .doc-list-summary {
+            padding: 0 12px 8px;
+            font-size: 12px;
+            color: var(--muted);
+            line-height: 1.45;
         }
         .doc-item {
             padding: 10px 12px;
@@ -840,16 +856,18 @@
             border-color: rgba(59, 130, 246, 0.35);
         }
     </style>
+    <link rel="stylesheet" href="/gemini.css">
 </head>
-<body>
+<body class="page-chat">
     <header>
         <h1>知识库</h1>
         <div class="header-right">
             <div class="identity-bar" id="identityBar">
+                <select class="identity-chip tenant-select" id="tenantSelect" hidden title="切换租户" aria-label="切换租户"></select>
                 <span class="identity-chip" id="tenantLabel" title="">租户</span>
                 <span class="identity-meta" id="userLabel">—</span>
                 <span class="identity-role" id="roleLabel">—</span>
-                <button type="button" id="logoutBtn" style="display:none;padding:4px 10px;font-size:12px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">退出</button>
+                <button type="button" id="logoutBtn" class="ghost-pill" style="display:none">退出</button>
             </div>
             <button type="button" class="header-cmd-btn" id="focusCommandBtn" title="聚焦输入框并唤起 / 命令">/ 命令</button>
             <details class="auth-panel" id="authPanel">
@@ -894,6 +912,7 @@
                 <button type="button" class="upload-btn secondary hidden-by-role" id="teaIngestDocsBtn" style="display:none">同步 TEA docs</button>
             </div>
             <div class="source-section-label">已入库文档</div>
+            <div class="doc-list-summary" id="docListSummary" hidden></div>
             <div class="doc-list" id="docList"></div>
         </aside>
         <section class="chat-area">
@@ -935,7 +954,7 @@
     <div class="admin-settings-sheet" id="advancedSettingsSheet" hidden>
         <div class="admin-settings-inner">
             <h3>知识库参数 <button type="button" class="close-sheet" id="closeAdvancedBtn" aria-label="关闭">×</button></h3>
-            <p style="margin-bottom:12px"><button type="button" id="resetSettingsBtn" style="font-size:12px;padding:4px 8px;border-radius:6px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer">恢复默认</button></p>
+            <p style="margin-bottom:16px"><button type="button" id="resetSettingsBtn" class="ghost-pill">恢复默认</button></p>
             <div class="settings-panel" id="settingsPanel" style="padding:0;border:none">
 
                 <div class="settings-section">
@@ -1056,6 +1075,7 @@
 
     <script>
         const TOKEN_STORAGE_KEY = 'kb_access_token';
+        const DEMO_TENANT_STORAGE_KEY = 'kb_demo_tenant';
         const ROLE_LABELS = { viewer: '查看者', editor: '编辑者', admin: '管理员' };
 
         let conversationId = null;
@@ -1063,7 +1083,12 @@
         let currentMe = null;
         let authEnabled = false;
         let appStarted = false;
-        let uiConfig = { teaEnabled: false, teaKbTenant: 'tea' };
+        let uiConfig = {
+            teaEnabled: false,
+            teaKbTenant: 'tea',
+            tenantSwitchEnabled: false,
+            availableTenants: [],
+        };
         let chatCapabilities = [];
         let paletteItems = [];
         let paletteActiveIndex = 0;
@@ -1073,10 +1098,24 @@
             return sessionStorage.getItem(TOKEN_STORAGE_KEY) || '';
         }
 
+        function getStoredDemoTenant() {
+            return (localStorage.getItem(DEMO_TENANT_STORAGE_KEY) || '').trim();
+        }
+
+        function setStoredDemoTenant(tenantId) {
+            const tid = (tenantId || '').trim();
+            if (tid) localStorage.setItem(DEMO_TENANT_STORAGE_KEY, tid);
+            else localStorage.removeItem(DEMO_TENANT_STORAGE_KEY);
+        }
+
         function apiFetch(url, options = {}) {
             const headers = new Headers(options.headers || {});
             const token = getStoredToken();
             if (token) headers.set('Authorization', `Bearer ${token}`);
+            if (!authEnabled) {
+                const demoTenant = getStoredDemoTenant();
+                if (demoTenant) headers.set('X-KB-Tenant', demoTenant);
+            }
             return fetch(url, { ...options, headers });
         }
 
@@ -1166,15 +1205,69 @@
             /* 顶栏来源按钮已移除 */
         }
 
+        function resetChatSurface() {
+            conversationId = null;
+            appStarted = false;
+            const messages = document.getElementById('messages');
+            messages.innerHTML =
+                '<div class="message bot">你好。直接提问即可；输入 <strong>/</strong> 或 <strong>@</strong> 打开能力菜单（来源、导入、参数、TEA、评测等）。发送 <strong>/help</strong> 查看全部命令。</div>';
+        }
+
+        function populateTenantSelect(tenants, activeId) {
+            const select = document.getElementById('tenantSelect');
+            select.replaceChildren();
+            for (const t of tenants || []) {
+                const opt = document.createElement('option');
+                opt.value = t.tenantId;
+                opt.textContent = t.displayName || t.tenantId;
+                select.appendChild(opt);
+            }
+            if (activeId && [...select.options].some(o => o.value === activeId)) {
+                select.value = activeId;
+            }
+            select.title = activeId ? `组织 ID: ${activeId}` : '切换租户';
+        }
+
+        function applyTenantSwitcher(me) {
+            const select = document.getElementById('tenantSelect');
+            const label = document.getElementById('tenantLabel');
+            const tenants = me.availableTenants?.length
+                ? me.availableTenants
+                : uiConfig.availableTenants || [];
+            const enabled = !!me.tenantSwitchEnabled && !me.authEnabled;
+
+            if (!enabled) {
+                select.hidden = true;
+                label.hidden = false;
+                return;
+            }
+
+            populateTenantSelect(tenants, me.tenantId);
+            select.hidden = false;
+            label.hidden = true;
+        }
+
+        async function onTenantSelectChange() {
+            const select = document.getElementById('tenantSelect');
+            const next = select.value;
+            if (!next || (currentMe && next === currentMe.tenantId)) return;
+            setStoredDemoTenant(next);
+            resetChatSurface();
+            const ok = await refreshIdentity();
+            if (!ok) return;
+            try {
+                await startApp();
+            } catch {
+                document.getElementById('status').textContent = '服务未连接或鉴权失败';
+            }
+        }
+
         function renderIdentity(me) {
             currentMe = me;
             const tenantEl = document.getElementById('tenantLabel');
-            if (!me.authEnabled && me.tenantId === 'default') {
-                tenantEl.textContent = '演示租户';
-            } else {
-                tenantEl.textContent = me.tenantDisplayName || me.tenantId;
-            }
+            tenantEl.textContent = me.tenantDisplayName || me.tenantId;
             tenantEl.title = `组织 ID: ${me.tenantId}`;
+            applyTenantSwitcher(me);
             document.getElementById('userLabel').textContent = me.displayName || me.userId;
             document.getElementById('roleLabel').textContent = formatRoles(me.roles);
             const logoutBtn = document.getElementById('logoutBtn');
@@ -1184,6 +1277,8 @@
         }
 
         function renderDemoIdentity() {
+            document.getElementById('tenantSelect').hidden = true;
+            document.getElementById('tenantLabel').hidden = false;
             document.getElementById('tenantLabel').textContent = '演示租户';
             document.getElementById('tenantLabel').title = '组织 ID: default';
             document.getElementById('userLabel').textContent = '匿名用户';
@@ -1201,7 +1296,16 @@
         async function loadUiConfig() {
             try {
                 const res = await fetch('/api/ui/config');
-                if (res.ok) uiConfig = await res.json();
+                if (res.ok) {
+                    uiConfig = await res.json();
+                    const allowed = new Set(
+                        (uiConfig.availableTenants || []).map(t => t.tenantId)
+                    );
+                    const stored = getStoredDemoTenant();
+                    if (stored && allowed.size && !allowed.has(stored)) {
+                        setStoredDemoTenant('');
+                    }
+                }
             } catch { /* ignore */ }
         }
 
@@ -1339,6 +1443,10 @@
 
         document.getElementById('logoutBtn').addEventListener('click', () => {
             document.getElementById('clearTokenBtn').click();
+        });
+
+        document.getElementById('tenantSelect').addEventListener('change', () => {
+            onTenantSelectChange();
         });
 
         const DEFAULT_SETTINGS = {
@@ -1622,12 +1730,66 @@
         async function loadHealth() {
             const statusEl = document.getElementById('status');
             try {
-                const res = await fetch('/api/health');
+                const res = await apiFetch('/api/health');
                 const data = await res.json();
-                statusEl.textContent = `${data.ready_documents} 篇就绪`;
+                statusEl.textContent = formatDocumentStatusSummary(data);
+                statusEl.title = documentStatusTitle(data);
             } catch {
                 statusEl.textContent = '离线';
+                statusEl.title = '';
             }
+        }
+
+        function documentStatusTitle(data) {
+            const total = data.documents ?? 0;
+            const ready = data.readyDocuments ?? data.ready_documents ?? 0;
+            const failed = data.failedDocuments ?? data.failed_documents ?? 0;
+            const processing = data.processingDocuments ?? data.processing_documents ?? 0;
+            const tenant = data.tenantId ?? data.tenant_id;
+            let t = `可检索 ${ready} 篇`;
+            if (processing) t += `，处理中 ${processing} 篇`;
+            if (failed) t += `，失败 ${failed} 篇`;
+            t += `，库内共 ${total} 篇`;
+            if (tenant) t += `（租户 ${tenant}）`;
+            return t;
+        }
+
+        function formatDocumentStatusSummary(data) {
+            const total = data.documents ?? 0;
+            const ready = data.readyDocuments ?? data.ready_documents ?? 0;
+            const failed = data.failedDocuments ?? data.failed_documents ?? 0;
+            const processing = data.processingDocuments ?? data.processing_documents ?? 0;
+            if (total === 0) return '暂无文档';
+            if (total === ready) return `${ready} 篇可检索`;
+            const parts = [`${ready} 篇可检索`];
+            if (processing) parts.push(`${processing} 处理中`);
+            if (failed) parts.push(`${failed} 失败`);
+            return `${parts.join(' · ')}（共 ${total} 篇）`;
+        }
+
+        function summarizeDocsFromList(docs) {
+            const total = docs.length;
+            let ready = 0;
+            let failed = 0;
+            let processing = 0;
+            for (const d of docs) {
+                if (d.status === 'READY') ready += 1;
+                else if (d.status === 'FAILED') failed += 1;
+                else if (d.status === 'PROCESSING' || d.status === 'PENDING') processing += 1;
+            }
+            return { documents: total, ready_documents: ready, failed_documents: failed, processing_documents: processing };
+        }
+
+        function renderDocListSummary(docs) {
+            const el = document.getElementById('docListSummary');
+            if (!docs.length) {
+                el.hidden = true;
+                el.textContent = '';
+                return;
+            }
+            const stats = summarizeDocsFromList(docs);
+            el.textContent = formatDocumentStatusSummary(stats);
+            el.hidden = false;
         }
 
         function statusClass(status) {
@@ -1635,6 +1797,14 @@
             if (status === 'PROCESSING' || status === 'PENDING') return 'status-processing';
             if (status === 'FAILED') return 'status-failed';
             return '';
+        }
+
+        function statusLabel(status) {
+            if (status === 'READY') return '可检索';
+            if (status === 'PROCESSING') return '处理中';
+            if (status === 'PENDING') return '排队中';
+            if (status === 'FAILED') return '失败';
+            return status;
         }
 
         async function loadDocuments() {
@@ -1647,9 +1817,10 @@
                         <div class="name">${d.filename}</div>
                         <div class="meta">${d.chunkCount} 片段 · ${formatSize(d.fileSize)}</div>
                     </div>
-                    <span class="${statusClass(d.status)}">${d.status}</span>
+                    <span class="${statusClass(d.status)}">${statusLabel(d.status)}</span>
                 </div>
-            `).join('') || '<div style="padding:16px;color:#8b9cb3;font-size:13px">暂无文档</div>';
+            `).join('') || '<div style="padding:16px;color:var(--muted);font-size:13px">暂无文档</div>';
+            renderDocListSummary(docs);
             return docs;
         }
 

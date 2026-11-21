@@ -118,6 +118,43 @@ class DocumentStore:
             ).fetchone()
         return int(row["cnt"])
 
+    def count_by_tenant(self, tenant_id: str) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM documents WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchone()
+        return int(row["cnt"])
+
+    def count_ready_by_tenant(self, tenant_id: str) -> int:
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT COUNT(*) AS cnt FROM documents
+                WHERE tenant_id = ? AND status = 'READY'
+                """,
+                (tenant_id,),
+            ).fetchone()
+        return int(row["cnt"])
+
+    def status_counts(self, tenant_id: str | None = None) -> dict[str, int]:
+        """按 status 聚合文档数；tenant_id 为空时为全库。"""
+        with self._connect() as conn:
+            if tenant_id is None:
+                rows = conn.execute(
+                    "SELECT status, COUNT(*) AS cnt FROM documents GROUP BY status"
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT status, COUNT(*) AS cnt FROM documents
+                    WHERE tenant_id = ?
+                    GROUP BY status
+                    """,
+                    (tenant_id,),
+                ).fetchall()
+        return {str(row["status"]): int(row["cnt"]) for row in rows}
+
     def update_chunk_count(self, doc_id: str, chunk_count: int, status: str = "READY") -> bool:
         with self._connect() as conn:
             cursor = conn.execute(

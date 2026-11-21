@@ -13,7 +13,8 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
-from app.config import AUTH_ENABLED, DEFAULT_TENANT, JWT_SECRET, JWT_TTL_SECONDS
+from app.config import AUTH_ENABLED, DEFAULT_TENANT, JWT_SECRET, JWT_TTL_SECONDS, KB_TENANT_HEADER
+from app.tenant_options import demo_tenant_ids, resolve_demo_tenant_id
 
 # 无需鉴权的 API 路径（静态资源由 mount 处理，不在此中间件范围）
 PUBLIC_API_PATHS = {
@@ -75,6 +76,13 @@ class AuthMiddleware(BaseHTTPMiddleware):
         request.state.roles = ["admin"]  # Demo 模式视为全权限
 
         if not AUTH_ENABLED:
+            allowed = frozenset(demo_tenant_ids())
+            header_val = request.headers.get(KB_TENANT_HEADER)
+            request.state.tenant_id = resolve_demo_tenant_id(
+                default_tenant=DEFAULT_TENANT,
+                header_value=header_val,
+                allowed=allowed,
+            )
             return await call_next(request)
 
         path = request.url.path

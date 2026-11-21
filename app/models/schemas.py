@@ -50,8 +50,11 @@ class ConversationResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     stack: str
+    tenant_id: str | None = Field(default=None, alias="tenantId")
     documents: int
     ready_documents: int
+    failed_documents: int = Field(default=0, alias="failedDocuments")
+    processing_documents: int = Field(default=0, alias="processingDocuments")
     es_enabled: bool = Field(alias="esEnabled")
     es_status: str = Field(alias="esStatus")
     retrieval_mode: str = Field(alias="retrievalMode")
@@ -170,6 +173,13 @@ class CitationClickResponse(BaseModel):
     message: str = "引用点击已记录"
 
 
+class TenantOption(BaseModel):
+    tenant_id: str = Field(alias="tenantId")
+    display_name: str = Field(alias="displayName")
+
+    model_config = {"populate_by_name": True}
+
+
 class MeResponse(BaseModel):
     auth_enabled: bool = Field(alias="authEnabled")
     tenant_id: str = Field(alias="tenantId")
@@ -177,6 +187,10 @@ class MeResponse(BaseModel):
     user_id: str = Field(alias="userId")
     display_name: str = Field(alias="displayName")
     roles: list[str]
+    tenant_switch_enabled: bool = Field(default=False, alias="tenantSwitchEnabled")
+    available_tenants: list[TenantOption] = Field(
+        default_factory=list, alias="availableTenants"
+    )
 
     model_config = {"populate_by_name": True}
 
@@ -185,6 +199,10 @@ class UiConfigResponse(BaseModel):
     tea_enabled: bool = Field(alias="teaEnabled")
     tea_kb_tenant: str = Field(alias="teaKbTenant")
     show_advanced_settings: bool = Field(alias="showAdvancedSettings", default=False)
+    tenant_switch_enabled: bool = Field(default=False, alias="tenantSwitchEnabled")
+    available_tenants: list[TenantOption] = Field(
+        default_factory=list, alias="availableTenants"
+    )
 
     model_config = {"populate_by_name": True}
 

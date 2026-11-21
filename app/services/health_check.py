@@ -13,9 +13,19 @@ from app.store.pg_client import pg_status
 from app.store.redis_client import redis_status
 
 
-def build_health_response() -> HealthResponse:
+def _document_stats(store, tenant_id: str | None) -> tuple[int, int, int, int]:
+    counts = store.status_counts(tenant_id)
+    ready = counts.get("READY", 0)
+    failed = counts.get("FAILED", 0)
+    processing = counts.get("PROCESSING", 0) + counts.get("PENDING", 0)
+    total = sum(counts.values())
+    return total, ready, failed, processing
+
+
+def build_health_response(tenant_id: str | None = None) -> HealthResponse:
     store = get_document_store()
     settings = get_rag_settings_store().get()
+    doc_total, doc_ready, doc_failed, doc_processing = _document_stats(store, tenant_id)
     if not is_rag_engine_ready():
         stack = "FastAPI + LangChain"
         if ES_URL:
@@ -23,8 +33,11 @@ def build_health_response() -> HealthResponse:
         return HealthResponse(
             status="UP",
             stack=f"{stack} (RAG warming up)",
-            documents=store.count(),
-            ready_documents=store.count_ready(),
+            tenant_id=tenant_id,
+            documents=doc_total,
+            ready_documents=doc_ready,
+            failed_documents=doc_failed,
+            processing_documents=doc_processing,
             es_enabled=bool(ES_URL),
             es_status="unknown" if ES_URL else "disabled",
             retrieval_mode=settings.retrieval_mode,
@@ -56,8 +69,11 @@ def build_health_response() -> HealthResponse:
     return HealthResponse(
         status="UP",
         stack=stack,
-        documents=store.count(),
-        ready_documents=store.count_ready(),
+        tenant_id=tenant_id,
+        documents=doc_total,
+        ready_documents=doc_ready,
+        failed_documents=doc_failed,
+        processing_documents=doc_processing,
         es_enabled=es_store.enabled,
         es_status=es_store.status(),
         retrieval_mode=settings.retrieval_mode,
