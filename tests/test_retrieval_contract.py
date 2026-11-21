@@ -15,6 +15,7 @@ from app.deps import TenantContext, get_tenant_context
 from app.main import app
 from app.models import RetrievedChunk
 from app.services import RagEngine
+from app.services import rag_engine as rag_engine_module
 
 
 def _settings(**overrides) -> SimpleNamespace:
@@ -90,6 +91,8 @@ def test_retrieve_sources_returns_provenance_and_breakdown() -> None:
     assert chunk.score_breakdown["modality"] == "image"
     assert chunk.score_breakdown["page"] == 2
     assert chunk.score_breakdown["baseRelevance"] == 0.5
+    assert chunk.score_breakdown["queryStage"] == "primary"
+    assert chunk.score_breakdown["retrievalQuery"] == "考勤制度"
     assert chunk.metadata["filename"] == "policy.pdf"
     assert len(chunk.snippet) <= 23
     assert chunk.snippet.endswith("...")
@@ -116,6 +119,68 @@ def test_mmr_rank_proxy_does_not_trigger_relevance_floor() -> None:
 
     assert [chunk.relevance for chunk in chunks] == [1.0, 0.5, pytest.approx(1 / 3), 0.25]
     assert [chunk.score_breakdown["fusion"] for chunk in chunks] == ["mmr"] * 4
+
+
+def test_retrieve_sources_falls_back_to_compressed_query() -> None:
+    engine = _engine(distance=10.0)
+    weak = (
+        Document(page_content="weak", metadata={"filename": "weak.md", "doc_id": "weak"}),
+        10.0,
+    )
+    strong = (
+        Document(
+            page_content="strong",
+            metadata={"filename": "strong.md", "doc_id": "strong"},
+        ),
+        1.0,
+    )
+    engine.vectorstore.similarity_search_with_score.side_effect = [[weak], [strong]]
+
+    chunks = engine.retrieve_sources("请问考勤制度是什么？", "tenant-a")
+
+    assert [chunk.filename for chunk in chunks] == ["strong.md"]
+    assert chunks[0].score_breakdown["queryStage"] == "fallback"
+    assert chunks[0].score_breakdown["retrievalQuery"] == "考勤制度"
+    assert engine.vectorstore.similarity_search_with_score.call_count == 2
+    engine.vectorstore.similarity_search_with_score.assert_called_with(
+        "考勤制度", k=10, tenant_id="tenant-a"
+    )
+
+
+def test_no_fallback_when_primary_has_results() -> None:
+    engine = _engine(distance=1.0)
+
+    chunks = engine.retrieve_sources("请问考勤制度是什么？", "tenant-a")
+
+    assert len(chunks) == 1
+    assert chunks[0].score_breakdown["queryStage"] == "primary"
+    engine.vectorstore.similarity_search_with_score.assert_called_once()
+
+
+def test_query_fallback_can_be_disabled(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rag_engine_module, "QUERY_FALLBACK_ENABLED", False)
+    engine = _engine(distance=10.0)
+
+    assert engine.retrieve_sources("请问考勤制度是什么？", "tenant-a") == []
+    engine.vectorstore.similarity_search_with_score.assert_called_once()
+
+
+def test_no_fallback_when_query_cannot_be_compressed() -> None:
+    engine = _engine(distance=10.0)
+
+    assert engine.retrieve_sources("考勤制度？", "tenant-a") == []
+    engine.vectorstore.similarity_search_with_score.assert_called_once()
+
+
+def test_fallback_failure_returns_primary_result() -> None:
+    engine = _engine(distance=10.0)
+    engine.vectorstore.similarity_search_with_score.side_effect = [
+        [],
+        RuntimeError("fallback boom"),
+    ]
+
+    assert engine.retrieve_sources("请问考勤制度是什么？", "tenant-a") == []
+    assert engine.vectorstore.similarity_search_with_score.call_count == 2
 
 
 def test_source_dict_exposes_camel_case_contract() -> None:

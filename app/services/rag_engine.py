@@ -23,10 +23,12 @@ from app.config import (
     LOCAL_EMBEDDING_MODEL,
     OPENAI_API_KEY,
     OPENAI_BASE_URL,
+    QUERY_FALLBACK_ENABLED,
     RAG_RELEVANCE_FLOOR,
 )
 from app.services.embedding_model import resolve_local_embedding_model
 from app.services.multimodal.extractor import extract_evidence
+from app.services.retrieval.query_fallback import build_fallback_query
 from app.services.retrieval.scoring import (
     apply_ranking,
     distance_to_relevance,
@@ -342,6 +344,51 @@ class RagEngine:
 
     def retrieve_sources(self, question: str, tenant_id: str) -> list[RetrievedChunk]:
         settings = self.settings_store.get()
+        threshold = (
+            settings.score_threshold
+            if settings.score_threshold is not None
+            else RAG_RELEVANCE_FLOOR
+        )
+        chunks = self._retrieve_chunks(
+            question,
+            tenant_id,
+            settings,
+            threshold,
+            stage="primary",
+            intent_question=question,
+        )
+        if chunks or not QUERY_FALLBACK_ENABLED:
+            return chunks
+
+        fallback_query = build_fallback_query(question)
+        if not fallback_query:
+            return chunks
+
+        logger.info("首轮检索无结果，触发 query 回退")
+        logger.debug("回退 query: %r", fallback_query)
+        try:
+            return self._retrieve_chunks(
+                fallback_query,
+                tenant_id,
+                settings,
+                threshold,
+                stage="fallback",
+                intent_question=question,
+            )
+        except Exception:  # noqa: BLE001 — 回退失败不应让主检索返回 500
+            logger.exception("回退 query 检索失败，返回首轮结果")
+            return chunks
+
+    def _retrieve_chunks(
+        self,
+        question: str,
+        tenant_id: str,
+        settings: Any,
+        threshold: float,
+        *,
+        stage: str,
+        intent_question: str,
+    ) -> list[RetrievedChunk]:
         fetch_k = max(settings.fetch_k, settings.top_k)
         fusion_mode = "vector"
         results: list[tuple[Document, float]]
@@ -395,11 +442,6 @@ class RagEngine:
         else:
             results = results[: settings.top_k]
 
-        threshold = (
-            settings.score_threshold
-            if settings.score_threshold is not None
-            else RAG_RELEVANCE_FLOOR
-        )
         status_cache: dict[str, str | None] = {}
         chunks: list[RetrievedChunk] = []
         for doc, relevance in results:
@@ -411,7 +453,7 @@ class RagEngine:
             ranking = apply_ranking(
                 metadata,
                 relevance,
-                question=question,
+                question=intent_question,
                 doc_status=doc_status,
                 created_at=metadata.get("created_at"),
                 floor=floor,
@@ -422,6 +464,8 @@ class RagEngine:
             breakdown = dict(ranking.breakdown)
             breakdown["fusion"] = fusion_mode
             breakdown["modality"] = str(metadata.get("modality", "text"))
+            breakdown["queryStage"] = stage
+            breakdown["retrievalQuery"] = question
             if metadata.get("page") is not None:
                 breakdown["page"] = metadata.get("page")
             chunks.append(

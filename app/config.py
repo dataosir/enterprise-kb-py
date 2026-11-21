@@ -57,6 +57,8 @@ PDF_IMAGE_MIN_BYTES = int(os.getenv("PDF_IMAGE_MIN_BYTES", "4096"))
 # 业务排序：相关性底线在套用来源/状态/时间因子之前生效
 RAG_RELEVANCE_FLOOR = float(os.getenv("RAG_RELEVANCE_FLOOR", "0.35"))
 RAG_RANKING_POLICY_ENABLED = os.getenv("RAG_RANKING_POLICY_ENABLED", "true").lower() in {"1", "true", "yes"}
+# 首轮检索无结果时，用压缩后的关键词 Query 再检索一次
+QUERY_FALLBACK_ENABLED = os.getenv("RAG_QUERY_FALLBACK_ENABLED", "true").lower() in {"1", "true", "yes"}
 
 DEFAULT_SYSTEM_PROMPT = (
     "你是企业内部知识库助手。仅根据提供的上下文回答，"
