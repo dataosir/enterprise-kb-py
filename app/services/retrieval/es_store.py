@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -75,6 +76,7 @@ class ElasticsearchStore:
         self._available: bool | None = None
         self._next_probe_at = 0.0
         self._warned = False
+        self._probe_lock = threading.Lock()
 
     @property
     def enabled(self) -> bool:
@@ -88,7 +90,12 @@ class ElasticsearchStore:
             return True
         if self._available is False and time.monotonic() < self._next_probe_at:
             return False
-        self._available = self._ping()
+        with self._probe_lock:
+            if self._available is True:
+                return True
+            if self._available is False and time.monotonic() < self._next_probe_at:
+                return False
+            self._available = self._ping()
         return self._available
 
     def status(self) -> str:

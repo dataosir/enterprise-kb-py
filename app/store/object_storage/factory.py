@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 from app.config import (
   S3_ACCESS_KEY,
@@ -71,12 +72,16 @@ class FallbackObjectStorage:
 
 
 _storage: ObjectStorage | None = None
+_storage_lock = threading.Lock()
 
 
 def get_object_storage() -> ObjectStorage:
   global _storage
-  if _storage is None:
-    _storage = create_object_storage()
+  if _storage is not None:
+    return _storage
+  with _storage_lock:
+    if _storage is None:
+      _storage = create_object_storage()
   return _storage
 
 

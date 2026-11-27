@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import Any
 
@@ -9,6 +10,7 @@ logger = logging.getLogger(__name__)
 _pg_available: bool | None = None
 _pg_next_retry_at = 0.0
 _pg_warned = False
+_pg_lock = threading.Lock()
 
 
 def pg_status() -> str:
@@ -40,16 +42,26 @@ def check_pg_connection(force: bool = False) -> bool:
         and time.monotonic() < _pg_next_retry_at
     ):
         return False
-    try:
-        with get_pg_connection() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1")
-    except Exception as exc:
-        _mark_unavailable(exc)
-        return False
 
-    _mark_available()
-    return True
+    with _pg_lock:
+        if not force and _pg_available is True:
+            return True
+        if (
+            not force
+            and _pg_available is False
+            and time.monotonic() < _pg_next_retry_at
+        ):
+            return False
+        try:
+            with get_pg_connection() as conn:
+                with conn.cursor() as cur:
+                    cur.execute("SELECT 1")
+        except Exception as exc:
+            _mark_unavailable(exc)
+            return False
+
+        _mark_available()
+        return True
 
 
 def _mark_available() -> None:

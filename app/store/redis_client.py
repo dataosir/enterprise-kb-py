@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,7 @@ _client: redis.Redis | None = None
 _available: bool | None = None
 _next_retry_at = 0.0
 _warned = False
+_connect_lock = threading.Lock()
 
 
 def get_redis() -> redis.Redis | None:
@@ -32,29 +34,35 @@ def get_redis() -> redis.Redis | None:
     if _available is False and time.monotonic() < _next_retry_at:
         return None
 
-    import redis as redis_lib
+    with _connect_lock:
+        if _available is True and _client is not None:
+            return _client
+        if _available is False and time.monotonic() < _next_retry_at:
+            return None
 
-    try:
-        client = redis_lib.from_url(
-            REDIS_URL,
-            decode_responses=True,
-            socket_connect_timeout=REDIS_CONNECT_TIMEOUT,
-            socket_timeout=REDIS_CONNECT_TIMEOUT,
-            retry_on_timeout=False,
-        )
-        client.ping()
-    except Exception as exc:
-        _mark_unavailable(exc)
-        return None
+        import redis as redis_lib
 
-    _client = client
-    _available = True
-    if _warned:
-        logger.info("Redis connection recovered")
-        _warned = False
-    else:
-        logger.info("Redis connected")
-    return _client
+        try:
+            client = redis_lib.from_url(
+                REDIS_URL,
+                decode_responses=True,
+                socket_connect_timeout=REDIS_CONNECT_TIMEOUT,
+                socket_timeout=REDIS_CONNECT_TIMEOUT,
+                retry_on_timeout=False,
+            )
+            client.ping()
+        except Exception as exc:
+            _mark_unavailable(exc)
+            return None
+
+        _client = client
+        _available = True
+        if _warned:
+            logger.info("Redis connection recovered")
+            _warned = False
+        else:
+            logger.info("Redis connected")
+        return _client
 
 
 def mark_redis_unavailable(exc: Exception | None = None) -> None:

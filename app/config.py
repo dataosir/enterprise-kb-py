@@ -193,7 +193,7 @@ S3_ACCESS_KEY = _env("S3_ACCESS_KEY") or MINIO_ROOT_USER
 S3_SECRET_KEY = _env("S3_SECRET_KEY") or MINIO_ROOT_PASSWORD
 S3_BUCKET = _env("S3_BUCKET", "enterprise-kb")
 S3_CONNECT_TIMEOUT = float(os.getenv("S3_CONNECT_TIMEOUT", "2"))
-S3_READ_TIMEOUT = float(os.getenv("S3_READ_TIMEOUT", "5"))
+S3_READ_TIMEOUT = float(os.getenv("S3_READ_TIMEOUT", "2"))
 
 # F14 认证与多租户（默认关闭，与 Demo 行为一致）
 AUTH_ENABLED = _env("AUTH_ENABLED", "false").lower() in {"1", "true", "yes"}
