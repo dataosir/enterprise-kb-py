@@ -111,6 +111,6 @@ def s3_status() -> str:
   storage = get_object_storage()
   if storage.backend == "s3":
     return storage.status()
-  if storage.status == "fallback":
+  if storage.status() == "fallback":
     return "fallback"
   return "unavailable"

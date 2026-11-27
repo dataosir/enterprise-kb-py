@@ -25,6 +25,7 @@ from app.config import (
     OPENAI_BASE_URL,
     QUERY_FALLBACK_ENABLED,
     RAG_RELEVANCE_FLOOR,
+    REDIS_URL,
 )
 from app.services.embedding_model import resolve_local_embedding_model
 from app.services.multimodal.extractor import extract_evidence
@@ -44,7 +45,11 @@ from app.services.retrieval.context_builder import build_context
 from app.services.retrieval.es_store import ElasticsearchStore, get_es_store
 from app.services.retrieval.hybrid import fuse_hybrid_results
 from app.services.retrieval.reranker import Reranker
-from app.store.conversation_store import ConversationStore, get_conversation_store
+from app.store.conversation_store import (
+    ConversationStore,
+    conversation_store_type,
+    get_conversation_store,
+)
 from app.store.document_store import DocumentStore, get_document_store
 from app.store.rag_settings import RagSettingsStore, get_rag_settings_store
 from app.observability.metrics import record_chat_metrics
@@ -402,21 +407,29 @@ class RagEngine:
             logger.warning("混合检索已开启但 ES 不可用或索引为空，已回退为纯向量检索")
 
         if use_hybrid:
-            fusion_mode = "hybrid"
             vector_results = self.vectorstore.similarity_search_with_score(
                 question, k=fetch_k, tenant_id=tenant_id
             )
             bm25_results = self.es_store.search(question, size=fetch_k, tenant_id=tenant_id)
-            fused = fuse_hybrid_results(
-                vector_results,
-                bm25_results,
-                alpha=settings.hybrid_alpha,
-                rrf_k=settings.rrf_k,
-            )
-            results = [
-                (doc, rrf_to_relevance(score, rrf_k=settings.rrf_k))
-                for doc, score in fused
-            ]
+            if bm25_results:
+                fusion_mode = "hybrid"
+                fused = fuse_hybrid_results(
+                    vector_results,
+                    bm25_results,
+                    alpha=settings.hybrid_alpha,
+                    rrf_k=settings.rrf_k,
+                )
+                results = [
+                    (doc, rrf_to_relevance(score, rrf_k=settings.rrf_k))
+                    for doc, score in fused
+                ]
+            else:
+                # ES 运行期不可用或索引为空：本轮按纯向量检索打分，避免 RRF 分数被压低
+                logger.warning("ES BM25 无结果或不可用，本轮降级为纯向量检索")
+                fusion_mode = "vector"
+                results = [
+                    (doc, distance_to_relevance(score)) for doc, score in vector_results
+                ]
         elif settings.use_mmr:
             fusion_mode = "mmr"
             docs = self.vectorstore.max_marginal_relevance_search(
@@ -756,9 +769,26 @@ def get_rag_engine() -> RagEngine:
     return _rag_engine
 
 
+def _log_degradation(engine: RagEngine) -> None:
+    reasons: list[str] = []
+    if engine.vectorstore.status() == "fallback":
+        reasons.append(f"向量库→{engine.vectorstore.backend}")
+    if engine.object_storage.status() == "fallback":
+        reasons.append(f"对象存储→{engine.object_storage.backend}")
+    if engine.es_store.enabled and not engine.es_store.available:
+        reasons.append("Elasticsearch→纯向量检索")
+    if REDIS_URL and conversation_store_type() == "memory":
+        reasons.append("Redis→内存会话")
+    if reasons:
+        logger.warning("企业中间件不可用，已降级为单机模式：%s", "，".join(reasons))
+    else:
+        logger.info("企业中间件连接正常")
+
+
 def warmup_rag_engine() -> None:
     """后台预热：失败只记日志，不阻止 HTTP 进程启动。"""
     try:
-        get_rag_engine()
+        engine = get_rag_engine()
+        _log_degradation(engine)
     except Exception:
         logger.exception("RAG 引擎预热失败，静态页与健康检查仍可用；问答/入库将在引擎就绪后重试")

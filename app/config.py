@@ -160,9 +160,14 @@ _mw = _middleware_urls()
 # Elasticsearch（Phase 2b 混合检索，留空则仅向量检索）
 ES_URL = _env("ES_URL") or _mw.get("ES_URL", "")
 ES_INDEX_PREFIX = _env("ES_INDEX_PREFIX", "enterprise_kb")
+# 中间件不可达时快速失败，避免每次请求阻塞在局域网主机上
+ES_REQUEST_TIMEOUT = float(os.getenv("ES_REQUEST_TIMEOUT", "2"))
+ES_RETRY_COOLDOWN_SECONDS = float(os.getenv("ES_RETRY_COOLDOWN_SECONDS", "60"))
 
 # Redis（Phase 3 会话持久化 + 异步入库）
 REDIS_URL = _env("REDIS_URL") or _mw.get("REDIS_URL", "")
+REDIS_CONNECT_TIMEOUT = float(os.getenv("REDIS_CONNECT_TIMEOUT", "1.5"))
+REDIS_RETRY_COOLDOWN_SECONDS = float(os.getenv("REDIS_RETRY_COOLDOWN_SECONDS", "30"))
 CONVERSATION_TTL_SECONDS = int(os.getenv("CONVERSATION_TTL_SECONDS", "604800"))
 CONVERSATION_STORE = _env("CONVERSATION_STORE", "auto").lower()  # auto | memory | redis
 JOB_TTL_SECONDS = int(os.getenv("JOB_TTL_SECONDS", "86400"))
@@ -177,6 +182,8 @@ ASYNC_INGEST_THRESHOLD_MB = float(os.getenv("ASYNC_INGEST_THRESHOLD_MB", "1"))
 
 # PostgreSQL + pgvector（Phase 4 向量库）
 DATABASE_URL = _normalize_database_url(_env("DATABASE_URL") or _mw.get("DATABASE_URL", ""))
+PG_CONNECT_TIMEOUT = int(os.getenv("PG_CONNECT_TIMEOUT", "3"))
+PG_RETRY_COOLDOWN_SECONDS = float(os.getenv("PG_RETRY_COOLDOWN_SECONDS", "60"))
 VECTOR_STORE = _env("VECTOR_STORE", "chroma").lower()  # chroma | pgvector
 
 # MinIO / S3（Phase 4 文件存储）
@@ -185,6 +192,8 @@ S3_ENDPOINT = _env("S3_ENDPOINT") or _mw.get("S3_ENDPOINT", "")
 S3_ACCESS_KEY = _env("S3_ACCESS_KEY") or MINIO_ROOT_USER
 S3_SECRET_KEY = _env("S3_SECRET_KEY") or MINIO_ROOT_PASSWORD
 S3_BUCKET = _env("S3_BUCKET", "enterprise-kb")
+S3_CONNECT_TIMEOUT = float(os.getenv("S3_CONNECT_TIMEOUT", "2"))
+S3_READ_TIMEOUT = float(os.getenv("S3_READ_TIMEOUT", "5"))
 
 # F14 认证与多租户（默认关闭，与 Demo 行为一致）
 AUTH_ENABLED = _env("AUTH_ENABLED", "false").lower() in {"1", "true", "yes"}

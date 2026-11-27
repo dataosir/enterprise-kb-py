@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from datetime import datetime, timezone
 
 from app.config import CONVERSATION_TTL_SECONDS, CONVERSATION_STORE
-from app.store.redis_client import get_redis, redis_status
+from app.store.redis_client import get_redis, mark_redis_unavailable, redis_status
 
 logger = logging.getLogger(__name__)
 
@@ -67,8 +67,12 @@ class MemoryConversationStore(ConversationStore):
 
 
 class RedisConversationStore(ConversationStore):
+    """优先 Redis；运行期 Redis 不可用时自动回退进程内存，保证单机仍可多轮对话。"""
+
     def __init__(self, ttl_seconds: int = CONVERSATION_TTL_SECONDS) -> None:
         self.ttl_seconds = ttl_seconds
+        self._fallback = MemoryConversationStore()
+        self._degraded = False
 
     def _turns_key(self, tenant: str, conversation_id: str) -> str:
         return f"conv:{tenant}:{conversation_id}"
@@ -76,11 +80,33 @@ class RedisConversationStore(ConversationStore):
     def _meta_key(self, conversation_id: str) -> str:
         return f"conv:meta:{conversation_id}"
 
-    def get_turns(self, conversation_id: str, tenant: str = DEFAULT_TENANT) -> list[tuple[str, str]]:
+    def _client(self):
         client = get_redis()
         if client is None:
-            return []
-        raw_items = client.lrange(self._turns_key(tenant, conversation_id), 0, -1)
+            self._degrade(None)
+            return None
+        if self._degraded:
+            logger.info("Redis conversation store recovered")
+            self._degraded = False
+        return client
+
+    def _degrade(self, exc: Exception | None) -> None:
+        if exc is not None:
+            mark_redis_unavailable(exc)
+        if not self._degraded:
+            logger.warning("Redis conversation store degraded to in-memory")
+            self._degraded = True
+
+    def get_turns(self, conversation_id: str, tenant: str = DEFAULT_TENANT) -> list[tuple[str, str]]:
+        client = self._client()
+        if client is None:
+            return self._fallback.get_turns(conversation_id, tenant)
+        try:
+            raw_items = client.lrange(self._turns_key(tenant, conversation_id), 0, -1)
+        except Exception as exc:
+            self._degrade(exc)
+            return self._fallback.get_turns(conversation_id, tenant)
+
         turns: list[tuple[str, str]] = []
         for item in raw_items:
             try:
@@ -97,36 +123,46 @@ class RedisConversationStore(ConversationStore):
         answer: str,
         tenant: str = DEFAULT_TENANT,
     ) -> None:
-        client = get_redis()
+        client = self._client()
         if client is None:
-            raise RuntimeError("Redis unavailable")
-        payload = json.dumps({"question": question, "answer": answer}, ensure_ascii=False)
-        turns_key = self._turns_key(tenant, conversation_id)
-        meta_key = self._meta_key(conversation_id)
-        now = datetime.now(timezone.utc).isoformat()
-        pipe = client.pipeline()
-        pipe.rpush(turns_key, payload)
-        pipe.expire(turns_key, self.ttl_seconds)
-        pipe.hset(
-            meta_key,
-            mapping={
-                "tenant": tenant,
-                "updated_at": now,
-                "created_at": client.hget(meta_key, "created_at") or now,
-            },
-        )
-        pipe.expire(meta_key, self.ttl_seconds)
-        pipe.execute()
+            self._fallback.append_turn(conversation_id, question, answer, tenant)
+            return
+
+        try:
+            payload = json.dumps({"question": question, "answer": answer}, ensure_ascii=False)
+            turns_key = self._turns_key(tenant, conversation_id)
+            meta_key = self._meta_key(conversation_id)
+            now = datetime.now(timezone.utc).isoformat()
+            pipe = client.pipeline()
+            pipe.rpush(turns_key, payload)
+            pipe.expire(turns_key, self.ttl_seconds)
+            pipe.hset(
+                meta_key,
+                mapping={
+                    "tenant": tenant,
+                    "updated_at": now,
+                    "created_at": client.hget(meta_key, "created_at") or now,
+                },
+            )
+            pipe.expire(meta_key, self.ttl_seconds)
+            pipe.execute()
+        except Exception as exc:
+            self._degrade(exc)
+            self._fallback.append_turn(conversation_id, question, answer, tenant)
 
     def clear(self, conversation_id: str, tenant: str = DEFAULT_TENANT) -> bool:
-        client = get_redis()
+        client = self._client()
         if client is None:
-            return False
-        deleted = client.delete(
-            self._turns_key(tenant, conversation_id),
-            self._meta_key(conversation_id),
-        )
-        return deleted > 0
+            return self._fallback.clear(conversation_id, tenant)
+        try:
+            deleted = client.delete(
+                self._turns_key(tenant, conversation_id),
+                self._meta_key(conversation_id),
+            )
+            return deleted > 0
+        except Exception as exc:
+            self._degrade(exc)
+            return self._fallback.clear(conversation_id, tenant)
 
 
 _store: ConversationStore | None = None
@@ -136,12 +172,13 @@ def get_conversation_store() -> ConversationStore:
     global _store
     if _store is None:
         mode = CONVERSATION_STORE
-        use_redis = mode == "redis" or (mode == "auto" and redis_status() == "connected")
-        if use_redis and redis_status() == "connected":
+        status = redis_status()
+        use_redis = mode == "redis" or (mode == "auto" and status == "connected")
+        if use_redis and status == "connected":
             _store = RedisConversationStore()
             logger.info("Using Redis conversation store")
         else:
-            if mode == "redis" and redis_status() != "connected":
+            if mode == "redis" and status != "connected":
                 logger.warning("CONVERSATION_STORE=redis but Redis unavailable, using memory")
             _store = MemoryConversationStore()
             logger.info("Using in-memory conversation store")
@@ -150,4 +187,6 @@ def get_conversation_store() -> ConversationStore:
 
 def conversation_store_type() -> str:
     store = get_conversation_store()
-    return "redis" if isinstance(store, RedisConversationStore) else "memory"
+    if isinstance(store, RedisConversationStore):
+        return "redis" if redis_status() == "connected" else "memory"
+    return "memory"

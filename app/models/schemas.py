@@ -50,6 +50,8 @@ class ConversationResponse(BaseModel):
 class HealthResponse(BaseModel):
     status: str
     stack: str
+    degraded: bool = False
+    degrade_reasons: list[str] = Field(default_factory=list, alias="degradeReasons")
     tenant_id: str | None = Field(default=None, alias="tenantId")
     documents: int
     ready_documents: int

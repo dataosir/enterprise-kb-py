@@ -6,6 +6,8 @@ import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
+from app.config import S3_CONNECT_TIMEOUT, S3_READ_TIMEOUT
+
 logger = logging.getLogger(__name__)
 
 _ASSET_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
@@ -41,7 +43,12 @@ class S3ObjectStorage:
       aws_access_key_id=access_key,
       aws_secret_access_key=secret_key,
       region_name="us-east-1",
-      config=Config(signature_version="s3v4"),
+      config=Config(
+        signature_version="s3v4",
+        connect_timeout=S3_CONNECT_TIMEOUT,
+        read_timeout=S3_READ_TIMEOUT,
+        retries={"max_attempts": 1},
+      ),
     )
     self._ensure_bucket()
 
